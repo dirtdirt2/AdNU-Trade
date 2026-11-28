@@ -23,7 +23,6 @@ export const toProfileView = (user = {}) => {
     fullName,
     first: names[0] || '',
     last: names.slice(1).join(' '),
-    studentId: user.idNumber || '',
     email: user.email || '',
     role: user.role || 'student',
     isVerified: Boolean(user.isVerified),
@@ -36,7 +35,6 @@ const getStoredUser = () => {
   return toProfileView({
     id: payload.userId || payload.id,
     fullName: payload.fullName || payload.name,
-    idNumber: payload.idNumber || payload.studentId,
     email: payload.email,
     role: payload.role,
     isVerified: payload.isVerified,
@@ -46,13 +44,6 @@ const getStoredUser = () => {
 export const profileStore = getStoredUser();
 export const refreshProfileStore = () => Object.assign(profileStore, getStoredUser());
 export const setProfileStoreFromUser = (user) => Object.assign(profileStore, toProfileView(user));
-
-export const maskId = (id) => {
-  if (!id) return 'Not provided';
-  const strId = String(id);
-  if (strId.length <= 4) return strId;
-  return `${strId.slice(0, 4)}${'•'.repeat(Math.max(strId.length - 6, 2))}${strId.slice(-2)}`;
-};
 
 export const roleLabel = (role) => ({
   student: 'Student',

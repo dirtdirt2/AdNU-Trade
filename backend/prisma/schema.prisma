@@ -9,7 +9,6 @@ datasource db {
 
 model User {
   id             String    @id @default(uuid())
-  idNumber       String?   @unique @map("id_number") // 9-digit ID Number (Students, Teachers, Staff)
   email          String    @unique
   password       String?
   fullName       String    @map("full_name")

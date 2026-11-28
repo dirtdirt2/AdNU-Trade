@@ -6,7 +6,6 @@ describe('Auth Endpoints', () => {
     const res = await request(app)
       .post('/api/auth/register')
       .send({
-        idNumber: '123456789',
         first: 'Test',
         last: 'User',
         email: 'user@gmail.com',

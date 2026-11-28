@@ -827,7 +827,7 @@ export default function AdminPage({ onLogout }) {
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-800 text-sm">{admin.fullName}</h4>
-                      <p className="text-xs text-slate-500">{admin.email} {admin.idNumber ? `• ID: ${admin.idNumber}` : ''}</p>
+                      <p className="text-xs text-slate-500">{admin.email}</p>
                       <p className="text-[10px] text-slate-400 mt-0.5">Registered: {new Date(admin.createdAt).toLocaleDateString()}</p>
                     </div>
                   </div>

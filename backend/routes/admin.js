@@ -118,7 +118,7 @@ router.get('/pending-admins', async (req, res) => {
   try {
     const pendingAdmins = await prisma.user.findMany({
       where: { role: 'admin', isApproved: false, isVerified: true },
-      select: { id: true, fullName: true, email: true, idNumber: true, createdAt: true },
+      select: { id: true, fullName: true, email: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     });
     res.json(pendingAdmins);
@@ -356,7 +356,7 @@ router.get('/listing-payments/pending', async (req, res) => {
       where: { status: 'submitted' },
       include: {
         product: { select: { id: true, title: true, category: true, price: true } },
-        seller: { select: { id: true, fullName: true, email: true, idNumber: true } },
+        seller: { select: { id: true, fullName: true, email: true } },
         listingFee: { select: { id: true, proposedFee: true, proposedBy: true } },
       },
       orderBy: { createdAt: 'asc' },

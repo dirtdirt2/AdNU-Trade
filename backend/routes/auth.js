@@ -12,7 +12,7 @@ const { sendOtpEmail } = require('../utils/mailer');
 // 1. REGISTER: Check existing user, send email, then create/update record
 router.post('/register', async (req, res) => {
   try {
-    const { idNumber, first, last, email, password, role } = req.body;
+    const { first, last, email, password, role } = req.body;
 
     if (typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({ error: 'Email is required.' });
@@ -22,9 +22,6 @@ router.post('/register', async (req, res) => {
     }
     if (typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters.' });
-    }
-    if (typeof idNumber !== 'string' || !/^\d{9}$/.test(idNumber)) {
-      return res.status(400).json({ error: 'Your university ID must contain exactly 9 digits.' });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -64,7 +61,6 @@ router.post('/register', async (req, res) => {
     await prisma.user.upsert({
       where: { email: normalizedEmail },
       update: {
-        idNumber,
         fullName,
         password: hashedPassword,
         role: userRole,
@@ -74,7 +70,6 @@ router.post('/register', async (req, res) => {
         isApproved: isApprovedStatus
       },
       create: {
-        idNumber,
         email: normalizedEmail,
         fullName,
         password: hashedPassword,
@@ -205,20 +200,14 @@ router.post('/login', async (req, res) => {
     const { email, password } = req.body;
 
     if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
-      return res.status(400).json({ error: 'Please provide email/ID and password.' });
+      return res.status(400).json({ error: 'Please provide email and password.' });
     }
 
-    const input = email.trim();
-    const normalizedEmail = input.toLowerCase();
+    const normalizedEmail = email.trim().toLowerCase();
 
-    // 1. Find user in the database (supports email or student ID lookup)
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: normalizedEmail },
-          { idNumber: input }
-        ]
-      }
+    // Find the account using its AdNU email address.
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail }
     });
 
     if (!user) {
@@ -249,7 +238,7 @@ router.post('/login', async (req, res) => {
 
     // 4. Generate JWT token
     const token = jwt.sign(
-      { userId: user.id, email: user.email, role: user.role, fullName: user.fullName, idNumber: user.idNumber, isVerified: true, isApproved: user.isApproved === true },
+      { userId: user.id, email: user.email, role: user.role, fullName: user.fullName, isVerified: true, isApproved: user.isApproved === true },
       process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -334,7 +323,6 @@ if (googleOAuthConfigured) {
           email: req.user.email,
           role: req.user.role,
           fullName: req.user.fullName,
-          idNumber: req.user.idNumber,
           isVerified: req.user.isVerified === true,
           isApproved: req.user.isApproved === true,
         },
@@ -349,7 +337,6 @@ if (googleOAuthConfigured) {
           id: req.user.id,
           email: req.user.email,
           fullName: req.user.fullName,
-          idNumber: req.user.idNumber,
           role: req.user.role,
         },
       });
