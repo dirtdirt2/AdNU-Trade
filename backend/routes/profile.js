@@ -9,7 +9,6 @@ const prisma = new PrismaClient();
 
 const publicUserSelect = {
   id: true,
-  idNumber: true,
   email: true,
   fullName: true,
   role: true,
@@ -24,7 +23,6 @@ const issueToken = (user) => jwt.sign(
     email: user.email,
     role: user.role,
     fullName: user.fullName,
-    idNumber: user.idNumber,
     isVerified: user.isVerified === true,
     isApproved: user.isApproved === true,
   },

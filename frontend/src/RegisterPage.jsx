@@ -9,14 +9,30 @@ import { NAVY_LIGHT, Logo, Field, Background } from "./ui.jsx";
 const DOMAIN = "@adnu.edu.ph"; // approved university email domain
 
 const ROLES = [
-  { id: "student", label: "Student", icon: GraduationCap, idLabel: "ID Number", idPlaceholder: "Enter your 9-digit ID number", idHint: "Enter exactly 9 digits",
-    confirm: "I confirm that I am a currently enrolled student, active teacher, or staff member of Ateneo de Naga University." },
-  { id: "teacher", label: "Teacher", icon: BookOpen, idLabel: "ID Number", idPlaceholder: "Enter your 9-digit ID number", idHint: "Enter exactly 9 digits",
-    confirm: "I confirm that I am a currently enrolled student, active teacher, or staff member of Ateneo de Naga University." },
-  { id: "staff", label: "Staff", icon: Briefcase, idLabel: "ID Number", idPlaceholder: "Enter your 9-digit ID number", idHint: "Enter exactly 9 digits",
-    confirm: "I confirm that I am a currently enrolled student, active teacher, or staff member of Ateneo de Naga University." },
-  { id: "admin", label: "Admin", icon: ShieldAlert, idLabel: "Admin / ID Number", idPlaceholder: "Enter your ID number", idHint: "Enter your university identifier",
-    confirm: "I confirm that I am registering for an official administrator account, subject to manual review and approval by an existing administrator." },
+  {
+    id: "student",
+    label: "Student",
+    icon: GraduationCap,
+    confirm: "I confirm that I am a currently enrolled student, active teacher, or staff member of Ateneo de Naga University.",
+  },
+  {
+    id: "teacher",
+    label: "Teacher",
+    icon: BookOpen,
+    confirm: "I confirm that I am a currently enrolled student, active teacher, or staff member of Ateneo de Naga University.",
+  },
+  {
+    id: "staff",
+    label: "Staff",
+    icon: Briefcase,
+    confirm: "I confirm that I am a currently enrolled student, active teacher, or staff member of Ateneo de Naga University.",
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    icon: ShieldAlert,
+    confirm: "I confirm that I am registering for an official administrator account, subject to manual review and approval by an existing administrator.",
+  },
 ];
 
 const RULES = [
@@ -54,7 +70,7 @@ const primaryBtn =
   "flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-semibold text-white shadow-md shadow-[#2b47a3]/25 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:brightness-110 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2b47a3]/30 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:translate-y-0 disabled:hover:brightness-100";
 
 export default function RegisterPage({ onSwitchToLogin }) {
-  const [f, setF] = useState({ idNumber: "", first: "", last: "", email: "", password: "", confirm: "" });
+  const [f, setF] = useState({ first: "", last: "", email: "", password: "", confirm: "" });
   const [show, setShow] = useState({ pw: false, cf: false });
   const [enrolled, setEnrolled] = useState(false);
   const [errors, setErrors] = useState({});
@@ -70,12 +86,10 @@ export default function RegisterPage({ onSwitchToLogin }) {
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   const ready =
-    Object.values(f).every((v) => v.trim()) && f.idNumber.length === 9 && enrolled;
+    Object.values(f).every((v) => v.trim()) && enrolled;
 
   const validate = () => {
     const e = {};
-    if (!f.idNumber) e.idNumber = `Enter your ${R.idLabel}.`;
-    else if (!/^\d{9}$/.test(f.idNumber)) e.idNumber = "ID Number must contain exactly 9 digits.";
     if (!f.first.trim()) e.first = "Enter your first name.";
     if (!f.last.trim()) e.last = "Enter your last name.";
     const email = f.email.trim().toLowerCase();
@@ -214,10 +228,6 @@ export default function RegisterPage({ onSwitchToLogin }) {
                     })}
                   </div>
                 </fieldset>
-
-                <Field id="idNumber" label={R.idLabel} icon={R.icon} type="text" inputMode="numeric" pattern="[0-9]{9}" maxLength={9}
-                  placeholder={R.idPlaceholder} hint={R.idHint} autoComplete="off"
-                  value={f.idNumber} error={errors.idNumber} onChange={(e) => setF((p) => ({ ...p, idNumber: e.target.value.replace(/\D/g, "").slice(0, 9) }))} />
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field id="first" label="First Name" icon={User} type="text" autoComplete="given-name"
