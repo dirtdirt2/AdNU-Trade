@@ -5,7 +5,7 @@ import { Modal } from '../market/Details.jsx';
 import { CatIcon } from '../market/components.jsx';
 import { CATEGORIES, CONDITIONS, peso } from '../market/data.js';
 import { Card, primary, outline, field } from '../transaction/components.jsx';
-import { maskId, roleLabel } from './data.js';
+import { roleLabel } from './data.js';
 
 const soft = { color: NAVY_LIGHT, background: '#2b47a30f' };
 const ring = 'focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2b47a3]/20';
@@ -84,7 +84,6 @@ export function StatCards({ stats, onGo }) {
 export function StudentInformation({ p }) {
   const items = [
     ['Full Name', p.fullName || 'Not available'],
-    ['University ID', maskId(p.studentId)],
     ['AdNU Email', p.email || 'Not available'],
     ['Account Type', roleLabel(p.role)],
     ['Member Since', p.createdAt ? longDate(p.createdAt) : 'Not available'],
@@ -222,7 +221,6 @@ export function SettingsPanel({ p, onEditInfo, onChangePw, onLogout }) {
       </Card>
       <Card title="Account Details">
         <SRow title="Account Type" desc="Your registered AdNU account category"><span className="text-sm font-semibold text-slate-700">{roleLabel(p.role)}</span></SRow>
-        <SRow title="University ID" desc="This verified identifier cannot be changed here"><span className="text-sm font-semibold text-slate-700">{maskId(p.studentId)}</span></SRow>
         <SRow title="Member Since" desc="Account creation date"><span className="text-sm font-semibold text-slate-700">{p.createdAt ? longDate(p.createdAt) : '—'}</span></SRow>
       </Card>
       <div className="lg:col-span-2"><button onClick={onLogout} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900 hover:shadow-sm"><LogOut size={17} /> Log Out</button></div>
@@ -260,7 +258,7 @@ export function EditProfileModal({ p, onSave, onClose }) {
   return <Modal onClose={onClose}><form onSubmit={submit} className="space-y-4 p-6 sm:p-7">
     <h2 className="text-xl font-semibold text-slate-900">Edit Profile</h2>
     <div className="grid grid-cols-2 gap-3"><Label t="First Name"><input required maxLength={60} value={d.first} onChange={set('first')} className={field} /></Label><Label t="Last Name"><input required maxLength={60} value={d.last} onChange={set('last')} className={field} /></Label></div>
-    <div className="space-y-3 rounded-2xl bg-slate-50 p-4"><p className="flex items-center gap-1.5 text-xs font-medium" style={{ color: NAVY_LIGHT }}><BadgeCheck size={14} /> Verified account information</p><Label t="University ID">{locked(maskId(p.studentId))}</Label><Label t="AdNU Email">{locked(p.email || 'Not available')}</Label></div>
+    <div className="space-y-3 rounded-2xl bg-slate-50 p-4"><p className="flex items-center gap-1.5 text-xs font-medium" style={{ color: NAVY_LIGHT }}><BadgeCheck size={14} /> Verified account information</p><Label t="AdNU Email">{locked(p.email || 'Not available')}</Label></div>
     {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
     <div className="grid grid-cols-2 gap-2.5 pt-1"><button type="button" onClick={onClose} className={outline}>Cancel</button><button type="submit" disabled={!ok || saving} style={{ background: NAVY_LIGHT }} className={`${primary} disabled:opacity-50`}>{saving ? 'Saving…' : 'Save Changes'}</button></div>
   </form></Modal>;
