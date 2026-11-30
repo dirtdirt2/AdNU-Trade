@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Bookmark } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 import { Navbar, BottomNav, ProductGrid, EmptyState } from './market/components.jsx';
 import { store } from './market/store.js';
 import {
@@ -7,6 +7,7 @@ import {
   TransactionsTable, TxCard, SettingsPanel, ConfirmModal, EditProfileModal, ListingModal, ChangePasswordModal,
 } from './profile/components.jsx';
 import { apiRequest, setProfileStoreFromUser, toProfileView } from './profile/data.js';
+import { clearListingSubmissionKey } from './market/listingSubmission.js';
 
 const go = (hash) => { window.location.hash = hash; };
 const H2 = ({ children, action }) => <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-slate-900">{children}</h2>{action}</div>;
@@ -148,7 +149,7 @@ export default function ProfilePage() {
     setModal(null);
   };
 
-  const saveListing = async (formData) => {
+  const saveListing = async (formData, submissionKey) => {
     const body = JSON.stringify({
       title: formData.name,
       description: formData.desc || '',
@@ -156,9 +157,29 @@ export default function ProfilePage() {
       category: formData.category,
       condition: formData.condition,
     });
+
     const editing = Boolean(modal?.item?.id);
-    const path = editing ? `/api/products/${modal.item.id}` : '/api/products';
-    await apiRequest(path, { method: editing ? 'PUT' : 'POST', body });
+
+    if (!editing && !submissionKey) {
+      throw new Error('Missing listing submission key. Please try again.');
+    }
+
+    const path = editing
+      ? `/api/products/${modal.item.id}`
+      : '/api/products';
+
+    await apiRequest(path, {
+      method: editing ? 'PUT' : 'POST',
+      body,
+      headers: editing
+        ? {}
+        : { 'Idempotency-Key': submissionKey },
+    });
+
+    if (!editing) {
+      clearListingSubmissionKey('profile', submissionKey);
+    }
+
     setModal(null);
     await loadData({ quiet: true });
   };
@@ -208,7 +229,6 @@ export default function ProfilePage() {
     del: () => setModal({ type: 'delete', item: listing }),
   });
 
-  const newButton = <button onClick={() => setModal({ type: 'listing' })} style={{ background: '#2b47a3' }} className="flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-md shadow-[#2b47a3]/25 transition duration-200 hover:-translate-y-0.5 hover:brightness-110"><Plus size={18} /> Create New Listing</button>;
   const link = (label, destination) => <button onClick={() => setTab(destination)} className="text-sm font-medium hover:underline" style={{ color: '#2b47a3' }}>{label}</button>;
 
   return (
@@ -225,13 +245,13 @@ export default function ProfilePage() {
           {tab === 'overview' && <div className="space-y-8">
             <StudentInformation p={p} />
             <section><H2 action={link('View All Listings', 'listings')}>Recent Listings</H2>
-              {recentListings.length ? <div className={listingGrid}>{recentListings.map((listing) => <ListingCard key={listing.id} l={listing} actions={actionsFor(listing)} />)}</div> : <EmptyState title="No listings yet" text="Products you submit for review will appear here." action="Create New Listing" onAction={() => setModal({ type: 'listing' })} />}
+              {recentListings.length ? <div className={listingGrid}>{recentListings.map((listing) => <ListingCard key={listing.id} l={listing} actions={actionsFor(listing)} />)}</div> : <EmptyState title="No listings yet" text="Products you submit for review will appear here." />}
             </section>
             <section><H2>Recent Transactions</H2><TransactionsTable txs={recentTransactions} onOpen={openTx} /></section>
           </div>}
 
-          {tab === 'listings' && <section><H2 action={newButton}>My Listings</H2>
-            {listings.length ? <div className={listingGrid}>{listings.map((listing) => <ListingCard key={listing.id} l={listing} actions={actionsFor(listing)} />)}</div> : <EmptyState title="No listings yet" text="Submit your first item to start selling to fellow AdNU members." action="Create New Listing" onAction={() => setModal({ type: 'listing' })} />}
+          {tab === 'listings' && <section><H2>My Listings</H2>
+            {listings.length ? <div className={listingGrid}>{listings.map((listing) => <ListingCard key={listing.id} l={listing} actions={actionsFor(listing)} />)}</div> : <EmptyState title="No listings yet" text="Your listings will appear here once you submit an item through the marketplace." />}
           </section>}
 
           {(tab === 'purchases' || tab === 'sales') && <section><H2>{tab === 'purchases' ? 'Purchases' : 'Sales'}</H2>

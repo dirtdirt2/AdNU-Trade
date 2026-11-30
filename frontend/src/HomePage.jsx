@@ -9,6 +9,7 @@ import { store } from "./market/store.js";
 import AdminPage from "./AdminPage";
 import MessagesPage from "./MessagesPage.jsx";
 import TransactionPage from "./TransactionPage.jsx";
+import { clearListingSubmissionKey } from "./market/listingSubmission.js";
 
 const TITLES = {
   home: ["Discover Items", "Find textbooks, electronics, clothes, and more from fellow AdNU students."],
@@ -590,29 +591,33 @@ export default function HomePage() {
       {sell && (
         <SellModal
           onClose={() => setSell(false)}
-          onAdd={async (formData) => {
-            if (!requireAuth("sell an item")) return;
-
-            try {
-              const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-              const res = await fetch(apiUrl("/api/products"), {
-                method: 'POST',
-                headers: {
-                  'Authorization': `Bearer ${token}`
-                },
-                body: formData
-              });
-
-              if (res.ok) {
-                setSell(false);
-                go("listings");
-              } else {
-                const errorData = await res.json();
-                alert(errorData.error || 'Failed to submit listing.');
-              }
-            } catch (err) {
-              console.error('Error submitting product:', err);
+          onAdd={async (formData, submissionKey) => {
+            if (!requireAuth("sell an item")) {
+              throw new Error("Please sign in to submit a listing.");
             }
+
+            const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+
+            const res = await fetch(apiUrl("/api/products"), {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${token}`,
+                'Idempotency-Key': submissionKey,
+              },
+              body: formData,
+            });
+
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok) {
+              throw new Error(data.error || 'Failed to submit listing.');
+            }
+
+            clearListingSubmissionKey('home', submissionKey);
+            setSell(false);
+            go("listings");
+
+            return data;
           }}
         />
       )}

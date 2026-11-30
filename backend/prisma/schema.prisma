@@ -52,6 +52,7 @@ model Product {
   images      Json         // Stored as a JSON array of image URLs
   status      String       @default("pending_review") // pending_review, fee_proposed, negotiating, awaiting_payment, payment_submitted, approved, paused, reserved, rejected, sold
   listingFeeWaived Boolean      @default(false) @map("listing_fee_waived")
+  submissionKey String? @map("submission_key") @db.VarChar(36)
   rejectionReason String?  @map("rejection_reason") @db.Text
   createdAt   DateTime     @default(now()) @map("created_at")
 
@@ -61,6 +62,7 @@ model Product {
   transactions        Transaction[]
   favorites           Favorite[]
 
+  @@unique([sellerId, submissionKey], map: "products_seller_id_submission_key_key")
   @@map("products")
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil, Settings, BadgeCheck, Lock, MoreHorizontal, LogOut, CheckCircle2, AlertCircle } from 'lucide-react';
 import { NAVY, NAVY_LIGHT } from '../ui.jsx';
 import { Modal } from '../market/Details.jsx';
@@ -6,6 +6,7 @@ import { CatIcon } from '../market/components.jsx';
 import { CATEGORIES, CONDITIONS, peso } from '../market/data.js';
 import { Card, primary, outline, field } from '../transaction/components.jsx';
 import { roleLabel } from './data.js';
+import { getListingSubmissionKey } from '../market/listingSubmission.js';
 
 const soft = { color: NAVY_LIGHT, background: '#2b47a30f' };
 const ring = 'focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2b47a3]/20';
@@ -264,32 +265,169 @@ export function EditProfileModal({ p, onSave, onClose }) {
   </form></Modal>;
 }
 
+
 export function ListingModal({ initial, onSave, onClose }) {
-  const [f, setF] = useState(initial || { name: '', price: '', category: CATEGORIES[0], condition: 'Good', desc: '' });
+  const [f, setF] = useState(initial || {
+    name: '',
+    price: '',
+    category: CATEGORIES[0],
+    condition: 'Good',
+    desc: '',
+  });
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const set = (key) => (event) => setF((old) => ({ ...old, [key]: event.target.value }));
+
+  const submittingRef = useRef(false);
+
+  const set = (key) => (event) =>
+  setF((old) => ({ ...old, [key]: event.target.value }));
+
   const numericPrice = Number(f.price);
-  const validWholePrice = Number.isSafeInteger(numericPrice) && numericPrice >= 1 && numericPrice <= 99999999;
+  const validWholePrice =
+    Number.isSafeInteger(numericPrice) &&
+    numericPrice >= 1 &&
+    numericPrice <= 99999999;
+
   const ok = f.name.trim() && validWholePrice;
+
   const submit = async (event) => {
     event.preventDefault();
-    if (!ok || saving) return;
-    setSaving(true); setError('');
-    try { await onSave({ ...f, name: f.name.trim(), price: numericPrice }); }
-    catch (err) { setError(err.message || 'Could not save the listing.'); }
-    finally { setSaving(false); }
+
+    if (!ok || submittingRef.current) return;
+
+    submittingRef.current = true;
+    setSaving(true);
+    setError('');
+
+    try {
+      let submissionKey;
+
+      if (!initial) {
+        const fields = {
+          title: f.name.trim(),
+          description: f.desc || '',
+          price: numericPrice,
+          category: f.category,
+          condition: f.condition,
+        };
+
+        submissionKey = await getListingSubmissionKey(
+          'profile',
+          fields
+        );
+      }
+
+      await onSave(
+        { ...f, name: f.name.trim(), price: numericPrice },
+        submissionKey
+      );
+    } catch (err) {
+      setError(err.message || 'Could not save the listing.');
+    } finally {
+      submittingRef.current = false;
+      setSaving(false);
+    }
   };
-  return <Modal onClose={onClose}><form onSubmit={submit} className="space-y-4 p-6 sm:p-7">
-    <h2 className="text-xl font-semibold text-slate-900">{initial ? 'Edit Listing' : 'Create New Listing'}</h2>
-    <Label t="Item name"><input value={f.name} onChange={set('name')} placeholder="e.g. Physics textbook" className={field} /></Label>
-    <Label t="Price (₱)"><input type="number" min="1" max="99999999" step="1" inputMode="numeric" required value={f.price} onChange={set('price')} className={field} /><span className="mt-1 block text-xs text-slate-500">Whole numbers only (₱1–₱99,999,999).</span></Label>
-    <div className="grid grid-cols-2 gap-3"><Label t="Category"><select value={f.category} onChange={set('category')} className={field}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></Label><Label t="Condition"><select value={f.condition} onChange={set('condition')} className={field}>{CONDITIONS.map((condition) => <option key={condition}>{condition}</option>)}</select></Label></div>
-    <Label t="Description"><textarea rows={3} value={f.desc} onChange={set('desc')} className="w-full rounded-xl border border-slate-200 px-3.5 py-3 text-[15px] outline-none transition hover:border-slate-300 focus:border-[#2b47a3] focus:ring-4 focus:ring-[#2b47a3]/15" /></Label>
-    {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
-    <button type="submit" disabled={!ok || saving} style={{ background: NAVY_LIGHT }} className={`${primary} disabled:opacity-50`}>{saving ? 'Saving…' : initial ? 'Save Changes' : 'Submit for Review'}</button>
-  </form></Modal>;
+
+  return (
+    <Modal onClose={() => {
+      if (!submittingRef.current) onClose();
+    }}>
+      <form onSubmit={submit} className="space-y-4 p-6 sm:p-7">
+        <h2 className="text-xl font-semibold text-slate-900">
+          {initial ? 'Edit Listing' : 'Create New Listing'}
+        </h2>
+
+        <Label t="Item name">
+          <input
+            disabled={saving}
+            value={f.name}
+            onChange={set('name')}
+            placeholder="e.g. Physics textbook"
+            className={field}
+          />
+        </Label>
+
+        <Label t="Price (₱)">
+          <input
+            disabled={saving}
+            type="number"
+            min="1"
+            max="99999999"
+            step="1"
+            inputMode="numeric"
+            required
+            value={f.price}
+            onChange={set('price')}
+            className={field}
+          />
+          <span className="mt-1 block text-xs text-slate-500">
+            Whole numbers only (₱1–₱99,999,999).
+          </span>
+        </Label>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Label t="Category">
+            <select
+              disabled={saving}
+              value={f.category}
+              onChange={set('category')}
+              className={field}
+            >
+              {CATEGORIES.map((category) => (
+                <option key={category}>{category}</option>
+              ))}
+            </select>
+          </Label>
+
+          <Label t="Condition">
+            <select
+              disabled={saving}
+              value={f.condition}
+              onChange={set('condition')}
+              className={field}
+            >
+              {CONDITIONS.map((condition) => (
+                <option key={condition}>{condition}</option>
+              ))}
+            </select>
+          </Label>
+        </div>
+
+        <Label t="Description">
+          <textarea
+            disabled={saving}
+            rows={3}
+            value={f.desc}
+            onChange={set('desc')}
+            className="w-full rounded-xl border border-slate-200 px-3.5 py-3 text-[15px] outline-none transition hover:border-slate-300 focus:border-[#2b47a3] focus:ring-4 focus:ring-[#2b47a3]/15"
+          />
+        </Label>
+
+        {error && (
+          <p role="alert" className="text-sm text-rose-600">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={!ok || saving}
+          style={{ background: NAVY_LIGHT }}
+          className={`${primary} disabled:opacity-50`}
+        >
+          {saving
+            ? 'Submitting...'
+            : initial
+              ? 'Save Changes'
+              : 'Submit for Review'}
+        </button>
+      </form>
+    </Modal>
+  );
 }
+
 
 export function ChangePasswordModal({ onClose, onSubmit }) {
   const [f, setF] = useState({ cur: '', nw: '', cf: '' });
