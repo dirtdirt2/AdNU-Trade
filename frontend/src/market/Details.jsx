@@ -4,6 +4,7 @@ import { X, Star, MessageCircle, HandCoins, ArrowLeft, Send, GraduationCap, Shop
 import { NAVY, NAVY_LIGHT } from "../ui.jsx";
 import { CatIcon } from "./components.jsx";
 import { CATEGORIES, CONDITIONS, peso, postedOn } from "./data.js";
+import { getListingSubmissionKey } from "./listingSubmission.js";
 
 const btn = "flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition duration-200 hover:-translate-y-0.5";
 const primary = `${btn} text-white shadow-md shadow-[#2b47a3]/25 hover:brightness-110`;
@@ -344,13 +345,20 @@ export function MessageSeller({ item, mode, onBack, onClose }) {
 
 export function SellModal({ onClose, onAdd }) {
   const [f, setF] = useState({ name: "", price: "", category: CATEGORIES[0], condition: "Good", desc: "", imageFiles: [], previews: [] });
-  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const submittingRef = useRef(false);
+
+  const set = (k) => (e) =>
+    setF((p) => ({ ...p, [k]: e.target.value }));
 
   const numericPrice = Number(f.price);
   const validWholePrice = Number.isSafeInteger(numericPrice) && numericPrice >= 1 && numericPrice <= 99999999;
   const ok = f.name.trim() && validWholePrice && f.imageFiles.length >= 1 && f.imageFiles.length <= 3;
 
   const handleImageChange = (e) => {
+    if (submittingRef.current) return;
+
     const files = Array.from(e.target.files);
     const MAX_SIZE_MB = 5;
     const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
@@ -397,6 +405,8 @@ export function SellModal({ onClose, onAdd }) {
   };
 
   const removeImage = (index) => {
+    if (submittingRef.current) return;
+
     setF(prev => ({
       ...prev,
       imageFiles: prev.imageFiles.filter((_, i) => i !== index),
@@ -404,34 +414,64 @@ export function SellModal({ onClose, onAdd }) {
     }));
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (ok) {
+
+    if (!ok || submittingRef.current) return;
+
+    submittingRef.current = true;
+    setSaving(true);
+    setError("");
+
+    try {
+      const fields = {
+        title: f.name.trim(),
+        price: numericPrice,
+        category: f.category,
+        condition: f.condition,
+        description: f.desc.trim() || "No description provided.",
+      };
+
+      const submissionKey = await getListingSubmissionKey(
+        'home',
+        fields,
+        f.imageFiles
+      );
+
       const formData = new FormData();
-      formData.append('title', f.name.trim());
-      formData.append('price', Number(f.price));
-      formData.append('category', f.category);
-      formData.append('condition', f.condition);
-      formData.append('description', f.desc.trim() || "No description provided.");
+
+      formData.append('title', fields.title);
+      formData.append('price', fields.price);
+      formData.append('category', fields.category);
+      formData.append('condition', fields.condition);
+      formData.append('description', fields.description);
 
       f.imageFiles.forEach(file => {
         formData.append('images', file);
       });
 
-      onAdd(formData);
+      await onAdd(formData, submissionKey);
+    } catch (err) {
+      console.error('Error submitting product:', err);
+      setError(err.message || 'Could not submit your listing. Please try again.');
+    } finally {
+      submittingRef.current = false;
+      setSaving(false);
     }
   };
 
   return (
-    <Modal onClose={onClose}>
+    <Modal onClose={() => {
+      if (!submittingRef.current) onClose();
+    }}>
       <form onSubmit={submit} className="space-y-4 p-6 sm:p-7">
         <h2 className="text-xl font-semibold text-slate-900">Sell an Item</h2>
         <LabelField t="Item name">
-          <input value={f.name} onChange={set("name")} className={`${input} h-11`} />
+          <input disabled={saving} value={f.name} onChange={set("name")} className={`${input} h-11`} />
         </LabelField>
 
         <LabelField t="Price (₱)">
-          <input value={f.price} onChange={set("price")} type="number" min="1" max="99999999" step="1" required inputMode="numeric" className={`${input} h-11`} />
+          <input disabled={saving} value={f.price} onChange={set("price")} type="number" min="1" max="99999999" step="1" required inputMode="numeric" className={`${input} h-11`} />
           <p className="mt-1 text-xs text-slate-500">Enter a whole-number price only (₱1–₱99,999,999). Decimals are not allowed.</p>
         </LabelField>
         <p className="rounded-xl border border-blue-100 bg-blue-50 px-3.5 py-3 text-xs leading-relaxed text-blue-900">
@@ -440,25 +480,26 @@ export function SellModal({ onClose, onAdd }) {
 
         <div className="grid grid-cols-2 gap-3">
           <LabelField t="Category">
-            <select value={f.category} onChange={set("category")} className={`${input} h-11`}>
+            <select disabled={saving} value={f.category} onChange={set("category")} className={`${input} h-11`}>
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
             </select>
           </LabelField>
           <LabelField t="Condition">
-            <select value={f.condition} onChange={set("condition")} className={`${input} h-11`}>
+            <select disabled={saving} value={f.condition} onChange={set("condition")} className={`${input} h-11`}>
               {CONDITIONS.map((c) => <option key={c}>{c}</option>)}
             </select>
           </LabelField>
         </div>
 
         <LabelField t="Description">
-          <textarea value={f.desc} onChange={set("desc")} rows={3} className={`${input} py-3`} />
+          <textarea disabled={saving} value={f.desc} onChange={set("desc")} rows={3} className={`${input} py-3`} />
         </LabelField>
 
         <LabelField t="Product Images (1 to 3 images, max 5 MB each)">
           <div className="space-y-2">
             {f.imageFiles.length < 3 && (
               <input
+                disabled={saving}
                 type="file"
                 accept="image/*"
                 multiple
@@ -472,6 +513,7 @@ export function SellModal({ onClose, onAdd }) {
                   <div key={index} className="relative h-16 w-16 rounded-xl overflow-hidden border border-slate-200">
                     <img src={imgUrl} alt={`Upload preview ${index + 1}`} className="h-full w-full object-cover" />
                     <button
+                      disabled={saving}
                       type="button"
                       onClick={() => removeImage(index)}
                       className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/70 text-white hover:bg-slate-900 text-xs"
@@ -486,8 +528,17 @@ export function SellModal({ onClose, onAdd }) {
           </div>
         </LabelField>
 
-        <button type="submit" disabled={!ok} style={{ background: NAVY_LIGHT }} className={`${primary} w-full disabled:opacity-50 disabled:hover:translate-y-0`}>
-          Post Listing
+        {error && (
+          <p role="alert" className="text-sm text-rose-600">{error}</p>
+        )}
+
+        <button
+          type="submit"
+          disabled={!ok || saving}
+          style={{ background: NAVY_LIGHT }}
+          className={`${primary} w-full disabled:opacity-50 disabled:hover:translate-y-0`}
+        >
+          {saving ? 'Submitting...' : 'Post Listing'}
         </button>
       </form>
     </Modal>

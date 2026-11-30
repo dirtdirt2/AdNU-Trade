@@ -7,6 +7,7 @@ import {
   TransactionsTable, TxCard, SettingsPanel, ConfirmModal, EditProfileModal, ListingModal, ChangePasswordModal,
 } from './profile/components.jsx';
 import { apiRequest, setProfileStoreFromUser, toProfileView } from './profile/data.js';
+import { clearListingSubmissionKey } from './market/listingSubmission.js';
 
 const go = (hash) => { window.location.hash = hash; };
 const H2 = ({ children, action }) => <div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold text-slate-900">{children}</h2>{action}</div>;
@@ -148,7 +149,7 @@ export default function ProfilePage() {
     setModal(null);
   };
 
-  const saveListing = async (formData) => {
+  const saveListing = async (formData, submissionKey) => {
     const body = JSON.stringify({
       title: formData.name,
       description: formData.desc || '',
@@ -156,9 +157,29 @@ export default function ProfilePage() {
       category: formData.category,
       condition: formData.condition,
     });
+
     const editing = Boolean(modal?.item?.id);
-    const path = editing ? `/api/products/${modal.item.id}` : '/api/products';
-    await apiRequest(path, { method: editing ? 'PUT' : 'POST', body });
+
+    if (!editing && !submissionKey) {
+      throw new Error('Missing listing submission key. Please try again.');
+    }
+
+    const path = editing
+      ? `/api/products/${modal.item.id}`
+      : '/api/products';
+
+    await apiRequest(path, {
+      method: editing ? 'PUT' : 'POST',
+      body,
+      headers: editing
+        ? {}
+        : { 'Idempotency-Key': submissionKey },
+    });
+
+    if (!editing) {
+      clearListingSubmissionKey('profile', submissionKey);
+    }
+
     setModal(null);
     await loadData({ quiet: true });
   };
