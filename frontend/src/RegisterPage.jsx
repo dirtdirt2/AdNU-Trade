@@ -6,6 +6,12 @@ import {
 } from "lucide-react";
 import { NAVY_LIGHT, Logo, Field, Background } from "./ui.jsx";
 
+import LegalDocumentModal, {
+  TERMS_VERSION,
+  PRIVACY_NOTICE_VERSION,
+  AFFILIATION_CONSENT_VERSION,
+} from "./legal/LegalDocuments.jsx";
+
 const DOMAIN = "@adnu.edu.ph"; // approved university email domain
 
 const ROLES = [
@@ -73,6 +79,10 @@ export default function RegisterPage({ onSwitchToLogin }) {
   const [f, setF] = useState({ first: "", last: "", email: "", password: "", confirm: "" });
   const [show, setShow] = useState({ pw: false, cf: false });
   const [enrolled, setEnrolled] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyNoticeAcknowledged, setPrivacyNoticeAcknowledged] = useState(false);
+  const [affiliationDataConsent, setAffiliationDataConsent] = useState(false);
+  const [legalDocument, setLegalDocument] = useState(null);
   const [errors, setErrors] = useState({});
   const [step, setStep] = useState("form"); // form | code | done
   const [loading, setLoading] = useState(false);
@@ -81,12 +91,21 @@ export default function RegisterPage({ onSwitchToLogin }) {
   const [resent, setResent] = useState(false);
   const [role, setRole] = useState("student");
   const R = ROLES.find((r) => r.id === role);
-  const changeRole = (id) => { setRole(id); setEnrolled(false); setErrors({}); };
+  const changeRole = (id) => {
+    setRole(id);
+    setEnrolled(false);
+    setAffiliationDataConsent(false);
+    setErrors({});
+  };
 
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   const ready =
-    Object.values(f).every((v) => v.trim()) && enrolled;
+    Object.values(f).every((v) => v.trim()) &&
+    enrolled &&
+    termsAccepted &&
+    privacyNoticeAcknowledged &&
+    affiliationDataConsent;
 
   const validate = () => {
     const e = {};
@@ -100,6 +119,9 @@ export default function RegisterPage({ onSwitchToLogin }) {
     else if (!RULES[0].test(f.password)) e.password = "Password must be at least 8 characters.";
     if (!f.confirm) e.confirm = "Re-enter your password.";
     else if (f.confirm !== f.password) e.confirm = "Passwords don't match.";
+    if (!termsAccepted || !privacyNoticeAcknowledged || !affiliationDataConsent) {
+      e.legal = "Please complete all required legal acknowledgments and consents.";
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -115,7 +137,13 @@ export default function RegisterPage({ onSwitchToLogin }) {
       const res = await fetch(apiUrl("/api/auth/register"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...f, role }),
+        body: JSON.stringify({
+        ...f,
+        role,
+        termsAccepted,
+        privacyNoticeAcknowledged,
+        affiliationDataConsent,
+      }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Registration failed");
@@ -159,7 +187,13 @@ export default function RegisterPage({ onSwitchToLogin }) {
       await fetch(apiUrl("/api/auth/register"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...f, role }),
+        body: JSON.stringify({
+        ...f,
+        role,
+        termsAccepted,
+        privacyNoticeAcknowledged,
+        affiliationDataConsent,
+      }),
       });
     } catch (err) {
       console.error("Resend error:", err);
@@ -268,6 +302,74 @@ export default function RegisterPage({ onSwitchToLogin }) {
                   </div>
                 </section>
 
+                <section className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                    <ShieldCheck size={18} style={link} />
+                    Terms, Privacy & Consent
+                  </div>
+
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                    Please review the following documents and complete all required
+                    acknowledgments before creating your account.
+                  </p>
+
+                  <div className="mt-4 space-y-4">
+                    <div>
+                      <Check2
+                        checked={termsAccepted}
+                        onChange={setTermsAccepted}
+                      >
+                        I have read and agree to the AdNU Trade Terms of Service.
+                      </Check2>
+                      <p className="ml-7 mt-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setLegalDocument("terms")}
+                          className="font-semibold text-blue-800 underline"
+                        >
+                          Read Terms of Service (v{TERMS_VERSION})
+                        </button>
+                      </p>
+                    </div>
+
+                    <div>
+                      <Check2
+                        checked={privacyNoticeAcknowledged}
+                        onChange={setPrivacyNoticeAcknowledged}
+                      >
+                        I have read the Privacy Notice and understand how my personal information is handled.
+                      </Check2>
+                      <p className="ml-7 mt-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setLegalDocument("privacy")}
+                          className="font-semibold text-blue-800 underline"
+                        >
+                          Read Privacy Notice (v{PRIVACY_NOTICE_VERSION})
+                        </button>
+                      </p>
+                    </div>
+
+                    <div>
+                      <Check2
+                        checked={affiliationDataConsent}
+                        onChange={setAffiliationDataConsent}
+                      >
+                        I expressly consent to the processing of my declared AdNU affiliation and selected account category for eligibility checks, access permissions, and account administration, as explained in the Privacy Notice.
+                      </Check2>
+                      <p className="ml-7 mt-1 text-xs text-slate-500">
+                        Specific affiliation consent (v{AFFILIATION_CONSENT_VERSION})
+                      </p>
+                    </div>
+                  </div>
+
+                  {errors.legal && (
+                    <p role="alert" className="mt-3 text-xs font-medium text-red-600">
+                      {errors.legal}
+                    </p>
+                  )}
+                </section>
+
                 <button type="submit" disabled={!ready || loading} style={{ background: NAVY_LIGHT }} className={primaryBtn}>
                   {loading ? (<><Loader2 size={18} className="animate-spin" /> Sending Code…</>) : "Create Account"}
                 </button>
@@ -307,6 +409,11 @@ export default function RegisterPage({ onSwitchToLogin }) {
           </>
         )}
       </main>
+
+      <LegalDocumentModal
+        type={legalDocument}
+        onClose={() => setLegalDocument(null)}
+      />
     </div>
   );
 }
