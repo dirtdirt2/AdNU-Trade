@@ -10,6 +10,7 @@ const path = require('path');
 const { createNotification, notifyAdmins } = require('../utils/notifications');
 const { ACTIVE_TRANSACTION_STATUSES, isValidMeetupDate, isValidMeetupTime } = require('../utils/transactionRules');
 const cloudinary = require('../config/cloudinary');
+const { createProductIdempotently } = require('../utils/idempotency');
 
 async function deleteCloudinaryImages(assets = []) {
   await Promise.all(
@@ -53,95 +54,139 @@ async function uploadProductImages(files = []) {
   }
 }
 
+const requireProductSubmissionKey = (req, res, next) => {
+  const key = req.get('Idempotency-Key');
+
+  const uuidV4Pattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  if (typeof key !== 'string' || !uuidV4Pattern.test(key)) {
+    return res.status(400).json({
+      error: 'A valid listing submission key is required. Please refresh the page and try again.',
+    });
+  }
+
+  req.submissionKey = key.toLowerCase();
+  return next();
+};
 
 // 1. CREATE A PRODUCT LISTING. The admin sets the listing fee after reviewing it.
-router.post('/', verifyToken, upload.array('images', 5), async (req, res) => {
-  let uploadedAssets = [];
+router.post(
+  '/',
+  verifyToken,
+  requireProductSubmissionKey,
+  upload.array('images', 5),
+  async (req, res) => {
+    let uploadedAssets = [];
 
-  try {
-    await validateUploadedImages(req.files);
+    try {
+      await validateUploadedImages(req.files);
 
-    const { title, description, price, category, condition } = req.body;
-    const sellerId = req.user.userId;
-    const numericPrice = Number(price);
+      const { title, description, price, category, condition } = req.body;
+      const sellerId = req.user.userId;
+      const submissionKey = req.submissionKey;
+      const numericPrice = Number(price);
 
-    if (
-      !title?.trim() ||
-      !Number.isSafeInteger(numericPrice) ||
-      numericPrice < 1 ||
-      numericPrice > 99999999 ||
-      !category
-    ) {
-      return res.status(400).json({
-        error: 'A title, a whole-number price from ₱1 to ₱99,999,999, and a category are required.',
+      if (
+        !title?.trim() ||
+        !Number.isSafeInteger(numericPrice) ||
+        numericPrice < 1 ||
+        numericPrice > 99999999 ||
+        !category
+      ) {
+        return res.status(400).json({
+          error: 'A title, a whole-number price from 1 to 99,999,999, and a category are required.',
+        });
+      }
+
+      const result = await createProductIdempotently({
+        prisma,
+        sellerId,
+        submissionKey,
+
+        create: async () => {
+          const feeFreeSetting = await prisma.appSetting.findUnique({
+            where: { key: 'free_listings_enabled' },
+          });
+
+          const freeListingsEnabled = Boolean(feeFreeSetting?.value);
+          uploadedAssets = await uploadProductImages(req.files || []);
+
+          const imagePaths = uploadedAssets.map(
+            (asset) => asset.secure_url
+          );
+
+          return prisma.$transaction(async (tx) => {
+            const createdProduct = await tx.product.create({
+              data: {
+                sellerId,
+                submissionKey,
+                title: title.trim(),
+                description: description || '',
+                price: numericPrice,
+                category,
+                condition: condition || 'Good',
+                images: imagePaths,
+                status: 'pending_review',
+                listingFeeWaived: freeListingsEnabled,
+              },
+              include: {
+                seller: {
+                  select: { id: true, fullName: true, role: true },
+                },
+              },
+            });
+
+            await notifyAdmins(tx, {
+              type: 'listing_created',
+              title: 'New listing awaiting review',
+              body: `"${createdProduct.title}" has been submitted and is waiting for admin review.`,
+              link: '#/admin',
+              entityId: createdProduct.id,
+            });
+
+            return createdProduct;
+          });
+        },
       });
+
+      // A repeated or concurrent submission must not keep its unused images.
+      if (!result.created) {
+        await deleteCloudinaryImages(uploadedAssets);
+        uploadedAssets = [];
+
+        return res.status(200).json({
+          message: 'This listing was already submitted. Returning your existing listing.',
+          duplicate: true,
+          product: result.product,
+        });
+      }
+
+      // The uploaded images now belong to the successfully saved listing.
+      uploadedAssets = [];
+
+      return res.status(201).json({
+        message: result.product.listingFeeWaived
+          ? 'Product submitted. An admin will review and approve it. No listing fee or e-wallet payment is required while fee-free mode is enabled.'
+          : 'Product submitted. An admin will review it and propose a listing fee.',
+        duplicate: false,
+        product: result.product,
+      });
+    } catch (error) {
+      await deleteCloudinaryImages(uploadedAssets);
+
+      console.error('Error creating product listing:', error);
+
+      return res.status(error.statusCode || 500).json({
+        error: error.statusCode
+          ? error.message
+          : 'Could not create product listing.',
+      });
+    } finally {
+      await cleanupUploadedFiles(req.files || []);
     }
-
-    const feeFreeSetting = await prisma.appSetting.findUnique({
-      where: { key: 'free_listings_enabled' },
-    });
-
-    const freeListingsEnabled = Boolean(feeFreeSetting?.value);
-
-    // Upload temporary files to Cloudinary and save permanent HTTPS URLs.
-    uploadedAssets = await uploadProductImages(req.files || []);
-    const imagePaths = uploadedAssets.map(asset => asset.secure_url);
-
-    const product = await prisma.$transaction(async (tx) => {
-      const createdProduct = await tx.product.create({
-        data: {
-          sellerId,
-          title: title.trim(),
-          description: description || '',
-          price: numericPrice,
-          category,
-          condition: condition || 'Good',
-          images: imagePaths,
-          status: 'pending_review',
-          listingFeeWaived: freeListingsEnabled,
-        },
-        include: {
-          seller: {
-            select: { id: true, fullName: true, role: true },
-          },
-        },
-      });
-
-      await notifyAdmins(tx, {
-        type: 'listing_created',
-        title: 'New listing awaiting review',
-        body: `"${createdProduct.title}" has been submitted and is waiting for admin review.`,
-        link: '#/admin',
-        entityId: createdProduct.id,
-      });
-
-      return createdProduct;
-    });
-
-    // Cloudinary images now belong to the successfully saved product.
-    uploadedAssets = [];
-
-    return res.status(201).json({
-      message: freeListingsEnabled
-        ? 'Product submitted. An admin will review and approve it. No listing fee or e-wallet payment is required while fee-free mode is enabled.'
-        : 'Product submitted. An admin will review it and propose a listing fee.',
-      product,
-    });
-  } catch (error) {
-    await deleteCloudinaryImages(uploadedAssets);
-
-    console.error('Error creating product listing:', error);
-
-    return res.status(error.statusCode || 500).json({
-      error: error.statusCode
-        ? error.message
-        : 'Could not create product listing.',
-    });
-  } finally {
-    await cleanupUploadedFiles(req.files || []);
   }
-});
-
+);
 
 // 2. GET ALL PUBLIC / APPROVED PRODUCTS (Marketplace Browsing)
 router.get('/', optionalVerifyToken, async (req, res) => {
