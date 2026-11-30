@@ -9,10 +9,33 @@ const prisma = new PrismaClient();
 const jwt = require('jsonwebtoken');
 const { sendOtpEmail } = require('../utils/mailer');
 
+// Keep these versions synchronized with the frontend legal documents.
+const TERMS_VERSION = '1.0';
+const PRIVACY_NOTICE_VERSION = '1.0';
+const AFFILIATION_CONSENT_VERSION = '1.0';
+
 // 1. REGISTER: Check existing user, send email, then create/update record
 router.post('/register', async (req, res) => {
   try {
     const { first, last, email, password, role } = req.body;
+
+    if (req.body.termsAccepted !== true) {
+      return res.status(400).json({
+        error: 'You must agree to the Terms of Service before registering.',
+      });
+    }
+
+    if (req.body.privacyNoticeAcknowledged !== true) {
+      return res.status(400).json({
+        error: 'You must acknowledge the Privacy Notice before registering.',
+      });
+    }
+
+    if (req.body.affiliationDataConsent !== true) {
+      return res.status(400).json({
+        error: 'You must expressly consent to the processing of your AdNU affiliation and account category.',
+      });
+    }
 
     if (typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({ error: 'Email is required.' });
@@ -67,7 +90,13 @@ router.post('/register', async (req, res) => {
         otpCode,
         otpExpiresAt,
         isVerified: false,
-        isApproved: isApprovedStatus
+        isApproved: isApprovedStatus,
+        termsVersion: TERMS_VERSION,
+        termsAcceptedAt: new Date(),
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        privacyNoticeAcknowledgedAt: new Date(),
+        affiliationConsentVersion: AFFILIATION_CONSENT_VERSION,
+        affiliationConsentAt: new Date(),
       },
       create: {
         email: normalizedEmail,
@@ -77,7 +106,13 @@ router.post('/register', async (req, res) => {
         otpCode,
         otpExpiresAt,
         isVerified: false,
-        isApproved: isApprovedStatus
+        isApproved: isApprovedStatus,
+        termsVersion: TERMS_VERSION,
+        termsAcceptedAt: new Date(),
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        privacyNoticeAcknowledgedAt: new Date(),
+        affiliationConsentVersion: AFFILIATION_CONSENT_VERSION,
+        affiliationConsentAt: new Date(),
       }
     });
 
@@ -285,20 +320,24 @@ if (googleOAuthConfigured) {
       }
 
       let user = await prisma.user.findUnique({ where: { email } });
+
+      // New accounts must use the registration form and accept both legal documents.
       if (!user) {
-        user = await prisma.user.create({
-          data: {
-            email,
-            fullName: profile.displayName,
-            role: 'student',
-            isVerified: true,
-            isApproved: true,
-          },
+        return done(null, false, {
+          message: 'Please create an account through the registration form and accept the Terms of Service and Privacy Notice.',
         });
-      } else if (!user.isVerified) {
+      }
+
+      // Existing accounts are not required to accept the new documents retroactively.
+      // New account creation must go through /register.
+      if (!user.isVerified) {
         user = await prisma.user.update({
           where: { id: user.id },
-          data: { isVerified: true, otpCode: null, otpExpiresAt: null },
+          data: {
+            isVerified: true,
+            otpCode: null,
+            otpExpiresAt: null,
+          },
         });
       }
 

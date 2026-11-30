@@ -24,6 +24,14 @@ model User {
 
   createdAt      DateTime  @default(now()) @map("created_at")
 
+  // Legal document acceptance records
+  termsVersion                String?   @map("terms_version") @db.VarChar(32)
+  termsAcceptedAt             DateTime? @map("terms_accepted_at")
+  privacyNoticeVersion        String?   @map("privacy_notice_version") @db.VarChar(32)
+  privacyNoticeAcknowledgedAt DateTime? @map("privacy_notice_acknowledged_at")
+  affiliationConsentVersion String?   @map("affiliation_consent_version") @db.VarChar(32)
+  affiliationConsentAt      DateTime? @map("affiliation_consent_at")
+
   products         Product[]
   listingFees      ListingFee[]
   submittedListingPayments ListingPayment[] @relation("ListingPaymentSeller")

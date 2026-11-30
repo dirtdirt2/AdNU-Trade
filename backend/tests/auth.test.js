@@ -10,7 +10,10 @@ describe('Auth Endpoints', () => {
         last: 'User',
         email: 'user@gmail.com',
         password: 'password123',
-        role: 'student'
+        role: 'student',
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true,
+        affiliationDataConsent: true
       });
 
     expect(res.statusCode).toEqual(400);
@@ -27,4 +30,54 @@ describe('Auth Endpoints', () => {
     expect(res.statusCode).toBe(503);
   });
 
+  it('should reject registration without Terms of Service acceptance', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({
+        first: 'Test',
+        last: 'User',
+        email: 'terms-test@adnu.edu.ph',
+        password: 'password123',
+        role: 'student',
+        privacyNoticeAcknowledged: true,
+        affiliationDataConsent: true
+      });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toContain('Terms of Service');
+  });
+
+  it('should reject registration without specific affiliation data consent', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({
+        first: 'Test',
+        last: 'User',
+        email: 'affiliation-test@adnu.edu.ph',
+        password: 'password123',
+        role: 'student',
+        termsAccepted: true,
+        privacyNoticeAcknowledged: true
+      });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toContain('affiliation');
+  });
+
+  it('should reject registration without Privacy Notice acknowledgment', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({
+        first: 'Test',
+        last: 'User',
+        email: 'privacy-test@adnu.edu.ph',
+        password: 'password123',
+        role: 'student',
+        termsAccepted: true,
+        affiliationDataConsent: true
+      });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toContain('Privacy Notice');
+  });
 });
