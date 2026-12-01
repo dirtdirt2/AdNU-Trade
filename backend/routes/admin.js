@@ -298,14 +298,14 @@ router.post('/products/:id/review', async (req, res) => {
             proposedFee: fee,
             proposedBy: 'admin',
             status: 'accepted',
-            message: `Automatically assigned Tier ${tier} from the approved selling price.`,
+            message: 'Automatically assigned from the approved selling price.',
           },
         });
       }
 
       const notificationBody = feeWaived
         ? `"${currentProduct.title}" was approved and is now visible in the marketplace. Its listing fee has been waived; no payment is required.${message ? `\n\nMessage from the administrator: ${message}` : ''}`
-        : `"${currentProduct.title}" was approved. Based on its selling price of ₱${Number(approvedPrice).toFixed(2)}, the system automatically assigned Tier ${tier} with a fixed listing fee of ₱${fee}. Your selling price and assigned fee are now locked. Submit your e-wallet payment proof to make the product public.${message ? `\n\nMessage from the administrator: ${message}` : ''}`;
+        : `Your product was approved and its listing fee was automatically assigned at ₱${Number(fee).toFixed(2)}. Submit your e-wallet transfer proof; the product will become public after payment verification.${message ? `\n\nMessage from the administrator: ${message}` : ''}`;
 
       await createNotification(tx, {
         userId: currentProduct.sellerId,
