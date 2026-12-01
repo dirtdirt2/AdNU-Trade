@@ -91,7 +91,7 @@ const validatePaymentProof = async (file) => {
   }
 };
 
-// Sellers receive transfer instructions only for their own product with an accepted fee.
+// Sellers receive transfer instructions only after admin approval assigns an accepted fee.
 router.get('/:productId/instructions', verifyToken, async (req, res) => {
   try {
     const feeFreeSetting = await prisma.appSetting.findUnique({
@@ -162,7 +162,7 @@ const parsePaymentProof = (req, res, next) => {
   });
 };
 
-// The amount always comes from the accepted fee in the database, never from the browser.
+// The amount always comes from the automatically assigned accepted fee in the database, never from the browser.
 router.post('/:productId', verifyToken, parsePaymentProof, async (req, res) => {
   let uploadedProof = null;
 

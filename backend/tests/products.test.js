@@ -85,6 +85,14 @@ describe('Product Endpoints', () => {
     expect(res.body.error).toMatch(/submission key/i);
   });
 
+  it('does not expose the retired seller listing-fee negotiation endpoint', async () => {
+    const res = await request(app)
+      .post(`/api/products/${testProductId}/fee-response`)
+      .send({ action: 'counter', counterOfferAmount: 10 });
+
+    expect(res.statusCode).toBe(404);
+  });
+
   it('should still require authentication to view personal listings', async () => {
     const res = await request(app).get('/api/products/my-listings');
 

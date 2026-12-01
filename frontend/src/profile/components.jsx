@@ -113,8 +113,6 @@ export function ProfileTabs({ tab, setTab }) {
 /* ---------- Live listings ---------- */
 const LISTING_STATUS = {
   pending_review: ['Pending Review', 'bg-amber-50 text-amber-700'],
-  fee_proposed: ['Fee Proposed', 'bg-orange-50 text-orange-700'],
-  negotiating: ['Negotiating', 'bg-violet-50 text-violet-700'],
   awaiting_payment: ['Awaiting Payment', 'bg-sky-50 text-sky-700'],
   payment_submitted: ['Payment Verification', 'bg-blue-50 text-blue-700'],
   approved: ['Active', 'bg-emerald-50 text-emerald-700'],
@@ -131,6 +129,8 @@ export function ListingCard({ l, actions }) {
   const canPause = ['approved', 'paused'].includes(l.status);
   const canDelete = !['payment_submitted', 'reserved'].includes(l.status) && (l.transactionCount || 0) === 0;
   const images = Array.isArray(l.images) ? l.images : [];
+  const assignedFee = (l.listingFees || []).find((fee) => fee.status === 'accepted') || null;
+  const showFeeDetails = l.approvedPrice !== null && l.approvedPrice !== undefined;
   const menuItem = 'flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40';
   const run = (fn) => () => { setOpen(false); fn(); };
   return (
@@ -156,6 +156,15 @@ export function ListingCard({ l, actions }) {
         <h3 className="truncate font-medium text-slate-900">{l.name}</h3>
         <p className="text-xl font-bold" style={{ color: NAVY }}>{peso(l.price)}</p>
         <p className="text-sm text-slate-500">{l.category} · {l.condition}</p>
+        {showFeeDetails && (
+          <p className={`pt-1 text-xs font-medium ${l.listingFeeWaived ? 'text-emerald-700' : 'text-blue-800'}`}>
+            {l.listingFeeWaived
+              ? 'Listing fee waived'
+              : assignedFee
+                ? `${l.status === 'awaiting_payment' ? 'Listing fee due' : l.status === 'payment_submitted' ? 'Listing fee submitted' : 'Listing fee paid'}: ₱${Number(assignedFee.proposedFee).toFixed(2)}${l.listingFeeTier ? ` · Tier ${l.listingFeeTier}` : ''}`
+                : 'Listing fee assigned'}
+          </p>
+        )}
         <p className="pt-1 text-xs text-slate-400">Listed {l.createdAt ? shortDate(l.createdAt) : 'date unavailable'}</p>
       </div>
     </article>
@@ -351,7 +360,7 @@ export function ListingModal({ initial, onSave, onClose }) {
 
         <Label t="Price (₱)">
           <input
-            disabled={saving}
+            disabled={saving || Boolean(initial?.priceLocked)}
             type="number"
             min="1"
             max="99999999"
@@ -363,9 +372,17 @@ export function ListingModal({ initial, onSave, onClose }) {
             className={field}
           />
           <span className="mt-1 block text-xs text-slate-500">
-            Whole numbers only (₱1–₱99,999,999).
+            {initial?.priceLocked
+              ? 'Locked after admin approval so the assigned listing-fee tier and amount remain consistent.'
+              : 'Whole numbers only (₱1–₱99,999,999).'}
           </span>
         </Label>
+
+        {!initial && (
+          <p className="rounded-xl border border-blue-100 bg-blue-50 px-3.5 py-3 text-xs leading-relaxed text-blue-900">
+            After you submit this listing, an administrator will review it. Once your product is approved, the listing fee will be automatically calculated from its selling price and shown to you. You will need to pay the assigned fee before your product becomes public. If fee-free mode is enabled, no listing-fee payment will be required.
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <Label t="Category">
