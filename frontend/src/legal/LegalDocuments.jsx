@@ -1,7 +1,7 @@
 
 import { X, ShieldCheck, FileText } from "lucide-react";
 
-export const TERMS_VERSION = "1.0";
+export const TERMS_VERSION = "1.1";
 export const PRIVACY_NOTICE_VERSION = "1.0";
 export const AFFILIATION_CONSENT_VERSION = "1.0";
 
@@ -63,7 +63,7 @@ const DOCUMENTS = {
         paragraphs: [
           "Buyers and sellers are responsible for agreeing on the item price, payment method, meetup arrangements, and other transaction details.",
           "AdNU Trade does not act as an escrow service or guarantee that a buyer or seller will complete a transaction or recover money or property from another user.",
-          "AdNU Trade may charge sellers a listing fee as displayed in the Platform. The fee may be waived when the Platform's fee-free setting is enabled. Payment instructions and applicable amounts must be shown before payment is requested.",
+          "AdNU Trade assigns a fixed listing fee automatically after an administrator approves a product, based on the seller's submitted selling price: ₱3 for ₱1–₱49, ₱5 for ₱50–₱199, ₱8 for ₱200–₱999, and ₱15 for ₱1,000 or more. The assigned amount is shown to the seller after approval and must be paid before the listing becomes public. The approved selling price and assigned fee cannot be changed by the seller. The fee may be waived when the Platform's fee-free setting is enabled, but administrator approval is still required.",
           "Users must follow the Platform's official listing-fee payment instructions. Never provide passwords, OTPs, PINs, or full payment-account credentials as payment proof.",
         ],
       },

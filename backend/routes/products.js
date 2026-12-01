@@ -70,7 +70,7 @@ const requireProductSubmissionKey = (req, res, next) => {
   return next();
 };
 
-// 1. CREATE A PRODUCT LISTING. The admin sets the listing fee after reviewing it.
+// 1. CREATE A PRODUCT LISTING. The fixed listing fee is calculated only after admin approval.
 router.post(
   '/',
   verifyToken,
@@ -168,7 +168,7 @@ router.post(
       return res.status(201).json({
         message: result.product.listingFeeWaived
           ? 'Product submitted. An admin will review and approve it. No listing fee or e-wallet payment is required while fee-free mode is enabled.'
-          : 'Product submitted. An admin will review it and propose a listing fee.',
+          : 'Product submitted. An admin will review it. After approval, the listing fee will be automatically calculated from your selling price and shown to you before payment.',
         duplicate: false,
         product: result.product,
       });
@@ -216,7 +216,7 @@ router.get('/', optionalVerifyToken, async (req, res) => {
   }
 });
 
-// 3. GET THE LOGGED-IN SELLER'S LISTINGS, NEGOTIATION HISTORY, AND LATEST PAYMENT.
+// 3. GET THE LOGGED-IN SELLER'S LISTINGS, ASSIGNED FEE, AND LATEST PAYMENT.
 router.get('/my-listings', verifyToken, async (req, res) => {
   try {
     const userProducts = await prisma.product.findMany({
@@ -306,135 +306,8 @@ router.patch('/:id/status', verifyToken, async (req, res) => {
   }
 });
 
-// 4. SELLER ACCEPTS, COUNTERS, OR REJECTS THE LATEST ADMIN FEE OFFER.
-router.post('/:id/fee-response', verifyToken, async (req, res) => {
-  try {
-    const productId = req.params.id;
-    const userId = req.user.userId;
-    const action = String(req.body.action || '').trim().toLowerCase();
-    const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
-    if (message.length > 1000) return res.status(400).json({ error: 'The negotiation message must be 1,000 characters or fewer.' });
-
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
-      include: { listingFees: { orderBy: { createdAt: 'desc' }, take: 1 } },
-    });
-    if (!product) return res.status(404).json({ error: 'Product not found.' });
-    if (product.sellerId !== userId) {
-      return res.status(403).json({ error: 'You can only respond to fees for your own listing.' });
-    }
-
-    const feeFreeSetting = await prisma.appSetting.findUnique({ where: { key: 'free_listings_enabled' } });
-    if (feeFreeSetting?.value || product.listingFeeWaived) {
-      return res.status(409).json({ error: 'Listing fees are waived for this listing. It is awaiting admin approval and no payment is required.' });
-    }
-
-    const latestFee = product.listingFees[0];
-    if (!latestFee || latestFee.status !== 'pending' || latestFee.proposedBy !== 'admin') {
-      return res.status(409).json({ error: 'There is no pending admin fee offer to respond to.' });
-    }
-
-    if (action === 'accept') {
-      const result = await prisma.$transaction(async (tx) => {
-        const feeTransition = await tx.listingFee.updateMany({
-          where: { id: latestFee.id, status: 'pending', proposedBy: 'admin' },
-          data: { status: 'accepted' },
-        });
-        if (feeTransition.count !== 1) throw new Error('This fee offer has already been answered. Refresh your listings.');
-        const productTransition = await tx.product.updateMany({
-          where: { id: productId, sellerId: userId, status: { in: ['fee_proposed', 'negotiating'] } },
-          data: { status: 'awaiting_payment' },
-        });
-        if (productTransition.count !== 1) throw new Error('This listing is no longer waiting for a fee response.');
-        const updated = await tx.product.findUnique({ where: { id: productId } });
-        await tx.message.create({
-          data: {
-            productId,
-            senderId: userId,
-            receiverId: latestFee.adminId,
-            content: `I accepted your listing fee proposal of ₱${Number(latestFee.proposedFee).toFixed(2)}. I will submit the e-wallet transfer proof.`,
-          },
-        });
-        return updated;
-      });
-      return res.json({
-        message: 'Listing fee accepted. Submit your e-wallet transfer proof to continue.',
-        product: result,
-        agreedFee: latestFee.proposedFee,
-      });
-    }
-
-    if (action === 'reject') {
-      const updated = await prisma.$transaction(async (tx) => {
-        const feeTransition = await tx.listingFee.updateMany({
-          where: { id: latestFee.id, status: 'pending', proposedBy: 'admin' },
-          data: { status: 'rejected' },
-        });
-        if (feeTransition.count !== 1) throw new Error('This fee offer has already been answered. Refresh your listings.');
-        const productTransition = await tx.product.updateMany({
-          where: { id: productId, sellerId: userId, status: { in: ['fee_proposed', 'negotiating'] } },
-          data: { status: 'rejected' },
-        });
-        if (productTransition.count !== 1) throw new Error('This listing is no longer waiting for a fee response.');
-        await tx.message.create({
-          data: {
-            productId,
-            senderId: userId,
-            receiverId: latestFee.adminId,
-            content: 'I rejected the proposed listing fee. Please close this listing.',
-          },
-        });
-        return tx.product.findUnique({ where: { id: productId } });
-      });
-      return res.json({ message: 'Listing fee rejected. The listing has been closed.', product: updated });
-    }
-
-    if (action === 'counter') {
-      const counterAmount = Number(req.body.counterOfferAmount);
-      if (!Number.isSafeInteger(counterAmount) || counterAmount < 1 || counterAmount > 99999999) {
-        return res.status(400).json({ error: 'Enter a whole-number counter-offer from ₱1 to ₱99,999,999. Decimals, zero, and negative amounts are not allowed.' });
-      }
-      const result = await prisma.$transaction(async (tx) => {
-        const feeTransition = await tx.listingFee.updateMany({
-          where: { id: latestFee.id, status: 'pending', proposedBy: 'admin' },
-          data: { status: 'countered' },
-        });
-        if (feeTransition.count !== 1) throw new Error('This fee offer has already been answered. Refresh your listings.');
-        const listingFee = await tx.listingFee.create({
-          data: {
-            productId,
-            adminId: latestFee.adminId,
-            proposedFee: counterAmount,
-            proposedBy: 'seller',
-            status: 'pending',
-            message: message || null,
-          },
-        });
-        const productTransition = await tx.product.updateMany({
-          where: { id: productId, sellerId: userId, status: { in: ['fee_proposed', 'negotiating'] } },
-          data: { status: 'negotiating' },
-        });
-        if (productTransition.count !== 1) throw new Error('This listing is no longer waiting for a fee response.');
-        const updatedProduct = await tx.product.findUnique({ where: { id: productId } });
-        await tx.message.create({
-          data: {
-            productId,
-            senderId: userId,
-            receiverId: latestFee.adminId,
-            content: `I would like to counter your listing fee with ₱${counterAmount.toFixed(2)}.${message ? ` Message: ${message}` : ''}`,
-          },
-        });
-        return { listingFee, product: updatedProduct };
-      });
-      return res.status(201).json({ message: 'Your counter-offer was sent to the admin.', ...result });
-    }
-
-    return res.status(400).json({ error: 'Invalid fee response action.' });
-  } catch (error) {
-    console.error('Error handling fee response:', error);
-    res.status(500).json({ error: 'Could not process your fee response.' });
-  }
-});
+// Listing-fee negotiation has been removed. Fees are assigned automatically
+// by the admin approval route; this endpoint no longer exists.
 
 // GET A SINGLE PRODUCT BY ID (For Product Detail Page)
 router.get('/:id', optionalVerifyToken, async (req, res) => {
@@ -625,6 +498,12 @@ router.put('/:id', verifyToken, upload.array('images', 5), async (req, res) => {
           error: 'Product price must be a whole number from ₱1 to ₱99,999,999. Decimals, zero, and negative amounts are not allowed.',
         });
       }
+
+      if (product.approvedPrice !== null && numericPrice !== Number(product.approvedPrice)) {
+        return res.status(409).json({
+          error: 'The selling price is locked because an administrator has already approved this listing.',
+        });
+      }
     }
 
     // Upload replacement images to Cloudinary when provided.
@@ -635,16 +514,36 @@ router.put('/:id', verifyToken, upload.array('images', 5), async (req, res) => {
       newImagePaths = uploadedAssets.map(asset => asset.secure_url);
     }
 
-    const updatedProduct = await prisma.product.update({
-      where: { id: productId },
-      data: {
-        ...(title && { title }),
-        ...(description !== undefined && { description }),
-        ...(price !== undefined && { price: numericPrice }),
-        ...(category && { category }),
-        ...(condition && { condition }),
-        ...(newImagePaths && { images: newImagePaths }),
-      },
+    const priceProvided = numericPrice !== undefined;
+    const updatedProduct = await prisma.$transaction(async (tx) => {
+      const updateWhere = { id: productId, sellerId: userId };
+      if (priceProvided) {
+        // A price-bearing request must match the current approval snapshot
+        // (null while pending) and the price the seller originally loaded.
+        // The price itself can only change while approvedPrice remains null.
+        updateWhere.approvedPrice = product.approvedPrice;
+        updateWhere.price = product.price;
+      }
+
+      const transition = await tx.product.updateMany({
+        where: updateWhere,
+        data: {
+          ...(title && { title: title.trim() }),
+          ...(description !== undefined && { description }),
+          ...(price !== undefined && { price: numericPrice }),
+          ...(category && { category }),
+          ...(condition && { condition }),
+          ...(newImagePaths && { images: newImagePaths }),
+        },
+      });
+
+      if (transition.count !== 1) {
+        const error = new Error('This listing changed while you were editing it. The selling price may now be locked. Refresh and try again.');
+        error.statusCode = 409;
+        throw error;
+      }
+
+      return tx.product.findUnique({ where: { id: productId } });
     });
 
     // Keep the uploaded Cloudinary assets after the database update succeeds.

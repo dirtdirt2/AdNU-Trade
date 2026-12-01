@@ -17,7 +17,7 @@ const TITLES = {
   transactions: ["Transactions", "Manage your active campus meetup transactions."],
   messages: ["Messages", "Your conversations with buyers and sellers."],
   profile: ["Profile", "Your account details."],
-  admin: ["Admin Portal", "Review pending listings and listing fee proposals."],
+  admin: ["Admin Portal", "Review pending listings and automatic listing-fee assignments."],
 };
 const DEFAULT_FILTERS = { price: "any", condition: "Any", sort: "newest" };
 
@@ -71,9 +71,6 @@ export default function HomePage() {
   const [selected, setSelected] = useState(store.open);
   const [chat, setChat] = useState(null); // { item, mode }
   const [sell, setSell] = useState(false);
-  const [counterListing, setCounterListing] = useState(null);
-  const [counterAmount, setCounterAmount] = useState("");
-  const [counterMessage, setCounterMessage] = useState("");
   const [paymentListing, setPaymentListing] = useState(null);
   const [paymentInfo, setPaymentInfo] = useState(null);
   const [paymentForm, setPaymentForm] = useState({ walletProvider: "", senderName: "", referenceNumber: "", proof: null });
@@ -184,6 +181,8 @@ export default function HomePage() {
               mine: view === 'listings' ? true : false,
               status: p.status,
               listingFeeWaived: Boolean(p.listingFeeWaived),
+              listingFeeTier: p.listingFeeTier ?? null,
+              approvedPrice: p.approvedPrice ?? null,
               isCompleted: p.status === 'sold' || p.status === 'completed',
               listingFees: p.listingFees || [],
               listingPayments: p.listingPayments || [],
@@ -283,61 +282,6 @@ export default function HomePage() {
     listings: !items.length ? ["You haven't listed anything", "Post your first item to start selling to fellow students.", "+ Sell an Item", () => setSell(true)] : null,
     transactions: !transactions.length ? ["No transactions yet", "Active campus meetup purchases will appear here.", "Browse Marketplace", () => go("home")] : null,
   }[view] || ["No items found", "Try searching for something else or choose another category.", "Browse All Items", () => { reset(); go("home"); }];
-
-  const handleAcceptCounter = async (productId) => {
-    if (!confirm("Accept this listing fee? Your product will remain private until you submit payment and an admin verifies it.")) return;
-    try {
-      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-      const res = await fetch(apiUrl(`/api/products/${productId}/fee-response`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ action: 'accept' })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to accept listing fee.");
-      setItems((prev) => prev.map((item) => item.id === productId ? { ...item, status: 'awaiting_payment' } : item));
-      alert("Fee accepted. You can now submit your e-wallet transfer proof.");
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
-  const openCounterModal = (item, fee) => {
-    setCounterListing({ ...item, currentFee: fee?.proposedFee });
-    setCounterAmount(String(fee?.proposedFee ?? ""));
-    setCounterMessage("");
-    setPaymentError("");
-  };
-
-  const submitCounterOffer = async () => {
-    const numericCounterAmount = Number(counterAmount);
-    if (!counterListing || !Number.isSafeInteger(numericCounterAmount) || numericCounterAmount < 1 || numericCounterAmount > 99999999) {
-      setPaymentError("Enter a whole-number counter-offer from ₱1 to ₱99,999,999. Decimals, zero, and negative amounts are not allowed.");
-      return;
-    }
-    setPaymentLoading(true);
-    setPaymentError("");
-    try {
-      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-      const res = await fetch(apiUrl(`/api/products/${counterListing.id}/fee-response`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ action: 'counter', counterOfferAmount: Number(counterAmount), message: counterMessage })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to send counter-offer.");
-      setItems((prev) => prev.map((item) => item.id === counterListing.id ? {
-        ...item, status: 'negotiating', listingFees: [
-          { ...data.listingFee, proposedBy: 'You' }, ...(item.listingFees || [])
-        ]
-      } : item));
-      setCounterListing(null);
-    } catch (err) {
-      setPaymentError(err.message);
-    } finally {
-      setPaymentLoading(false);
-    }
-  };
 
   const openPaymentModal = async (item) => {
     setPaymentListing(item);
@@ -440,8 +384,6 @@ export default function HomePage() {
                         onFav={toggleFav}
                         onOpen={setSelected}
                         onDelete={handleDeleteListing}
-                        onAcceptCounter={handleAcceptCounter}
-                        onCounter={openCounterModal}
                         onPayListing={openPaymentModal}
                       />
                     : <EmptyState title={emptyFor[0]} text={emptyFor[1]} action={emptyFor[2]} onAction={emptyFor[3]} />}
@@ -622,32 +564,14 @@ export default function HomePage() {
         />
       )}
 
-      {counterListing && (
-        <Modal onClose={() => setCounterListing(null)}>
-          <form onSubmit={(e) => { e.preventDefault(); submitCounterOffer(); }} className="space-y-4 p-6">
-            <h2 className="text-lg font-semibold text-slate-900">Counter the listing fee</h2>
-            <p className="text-sm text-slate-500">{counterListing.name} · Admin offer: ₱{Number(counterListing.currentFee || 0).toFixed(2)}</p>
-            <label className="block text-sm font-medium text-slate-700">Your counter-offer (₱)
-              <input type="number" min="1" max="99999999" step="1" inputMode="numeric" required value={counterAmount} onChange={(e) => setCounterAmount(e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 px-3" />
-              <span className="mt-1 block text-xs text-slate-500">Whole numbers only (₱1–₱99,999,999).</span>
-            </label>
-            <label className="block text-sm font-medium text-slate-700">Message to admin (optional)
-              <textarea rows={3} maxLength={1000} value={counterMessage} onChange={(e) => setCounterMessage(e.target.value)} placeholder="Explain your counter-offer..." className="mt-1.5 w-full rounded-xl border border-slate-300 p-3" />
-            </label>
-            {paymentError && <p className="text-sm text-red-600">{paymentError}</p>}
-            <button disabled={paymentLoading} className="h-11 w-full rounded-xl bg-blue-900 font-semibold text-white disabled:opacity-50">{paymentLoading ? "Sending..." : "Send counter-offer"}</button>
-          </form>
-        </Modal>
-      )}
-
       {paymentListing && (
         <Modal onClose={() => setPaymentListing(null)} wide>
           <form onSubmit={submitListingPayment} className="space-y-4 p-6 sm:p-7">
             <h2 className="text-lg font-semibold text-slate-900">Pay your listing fee</h2>
             <p className="text-sm text-slate-500">{paymentListing.name}</p>
             <div className="rounded-xl border border-blue-100 bg-blue-50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Agreed listing fee</p>
-              <p className="mt-1 text-2xl font-bold text-blue-950">₱{Number(paymentInfo?.amount ?? paymentListing.listingFees?.[0]?.proposedFee ?? 0).toFixed(2)}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Assigned listing fee</p>
+              <p className="mt-1 text-2xl font-bold text-blue-950">₱{Number(paymentInfo?.amount ?? paymentListing.listingFees?.find((fee) => fee.status === 'accepted')?.proposedFee ?? 0).toFixed(2)}</p>{paymentListing.listingFeeTier && <p className="mt-1 text-xs text-blue-800">Automatically assigned · Tier {paymentListing.listingFeeTier}</p>}
               <div className="mt-3 space-y-1 text-sm text-blue-950">
                 <p><strong>E-wallet:</strong> {paymentInfo?.instructions?.provider || "Set by school admin"}</p>
                 <p><strong>Account name:</strong> {paymentInfo?.instructions?.accountName || "Ask the administrator"}</p>

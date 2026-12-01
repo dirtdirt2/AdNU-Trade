@@ -383,19 +383,13 @@ export function FilterPanel({ category, setCategory, filters, setFilters, onClos
   );
 }
 
-export function ProductGrid({ items, favs, onFav, onOpen, onDelete, onAcceptCounter, onCounter, onPayListing }) {
+export function ProductGrid({ items, favs, onFav, onOpen, onDelete, onPayListing }) {
   return (
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {items.map((item) => {
         const isFav = favs?.has(item.id);
 
-        const sortedFees = item.listingFees && item.listingFees.length > 0
-          ? [...item.listingFees].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-          : [];
-
-        const latestFee = sortedFees.length > 0 ? sortedFees[sortedFees.length - 1] : null;
-        const isAdminCounter = (item.status === 'fee_proposed' || item.status === 'negotiating') && latestFee && latestFee.status === 'pending' && latestFee.proposedBy !== 'You';
-        const isSellerCounter = item.mine && item.status === 'negotiating' && latestFee && latestFee.status === 'pending' && latestFee.proposedBy === 'You';
+        const assignedFee = (item.listingFees || []).find((fee) => fee.status === 'accepted') || null;
         const isAwaitingPayment = item.mine && item.status === 'awaiting_payment';
         const isPaymentSubmitted = item.mine && item.status === 'payment_submitted';
         const isSoldOrCompleted = item.status === 'sold' || item.status === 'completed' || item.isCompleted;
@@ -427,19 +421,9 @@ export function ProductGrid({ items, favs, onFav, onOpen, onDelete, onAcceptCoun
                       {item.listingFeeWaived ? 'Pending Review · Fee Waived' : 'Pending Review'}
                     </span>
                   )}
-                  {!isSoldOrCompleted && isAdminCounter && (
-                    <span className="rounded-full bg-blue-600/90 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm backdrop-blur">
-                      Admin Offer: ₱{parseFloat(latestFee.proposedFee).toFixed(2)}
-                    </span>
-                  )}
-                  {!isSoldOrCompleted && isSellerCounter && (
-                    <span className="rounded-full bg-violet-600/90 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm backdrop-blur">
-                      Your Counter · Waiting for Admin
-                    </span>
-                  )}
                   {!isSoldOrCompleted && isAwaitingPayment && (
                     <span className="rounded-full bg-orange-500/90 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm backdrop-blur">
-                      Fee Accepted · Payment Required
+                      Approved · Payment Required
                     </span>
                   )}
                   {!isSoldOrCompleted && isPaymentSubmitted && (
@@ -468,67 +452,25 @@ export function ProductGrid({ items, favs, onFav, onOpen, onDelete, onAcceptCoun
                 <p className="mt-1 text-lg font-bold text-blue-900">₱{item.price.toFixed(2)}</p>
               </div>
 
-              {item.mine && isAdminCounter && !isSoldOrCompleted && (
-                <div className="mt-3 rounded-xl bg-slate-50 p-3 border border-slate-200">
-                  <p className="text-xs text-slate-600 mb-2">
-                    Admin proposed a fee of <strong className="text-slate-900">₱{parseFloat(latestFee.proposedFee).toFixed(2)}</strong>.
-                  </p>
-                  {latestFee.message && <p className="mb-2 text-xs text-slate-500">“{latestFee.message}”</p>}
-                  <div className="flex gap-2">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (onAcceptCounter) onAcceptCounter(item.id, latestFee.id);
-                      }}
-                      className="flex-1 rounded-lg bg-emerald-600 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition"
-                    >
-                      Accept Fee
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (onCounter) onCounter(item, latestFee);
-                      }}
-                      className="flex-1 rounded-lg border border-slate-300 bg-white py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
-                    >
-                      Counter
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {item.mine && item.status === 'rejected' && (
                 <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3">
                   <p className="text-xs font-bold text-rose-900">Listing closed</p>
                   {item.rejectionReason ? (
                     <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-rose-800">Reason from AdNU Trade Administration: {item.rejectionReason}</p>
                   ) : (
-                    <p className="mt-1 text-xs leading-relaxed text-rose-800">This listing was closed after the listing-fee offer was declined.</p>
+                    <p className="mt-1 text-xs leading-relaxed text-rose-800">You may edit the listing details and contact an administrator if you believe this decision needs review.</p>
                   )}
                 </div>
               )}
 
-              {item.mine && sortedFees.length > 0 && (
-                <details className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-                  <summary className="cursor-pointer text-xs font-semibold text-slate-700">Fee negotiation messages ({sortedFees.length})</summary>
-                  <div className="mt-3 space-y-2">
-                    {sortedFees.map((fee) => (
-                      <div key={fee.id} className="rounded-lg bg-slate-50 p-2.5 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <strong>{fee.proposedBy === 'You' ? 'You' : 'Admin'}</strong>
-                          <strong>₱{Number(fee.proposedFee).toFixed(2)}</strong>
-                        </div>
-                        <p className="mt-0.5 text-[10px] capitalize text-slate-400">{fee.status}</p>
-                        {fee.message && <p className="mt-1 text-slate-600">{fee.message}</p>}
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              )}
-
               {isAwaitingPayment && (
                 <div className="mt-3 rounded-xl border border-orange-200 bg-orange-50 p-3">
-                  <p className="text-xs text-orange-900">Your fee was accepted at <strong>₱{Number(latestFee?.proposedFee || 0).toFixed(2)}</strong>. Submit your e-wallet transfer proof; the product will only go public after verification.</p>
+                  <p className="text-xs text-orange-900">
+                    Your product was approved and its listing fee was automatically assigned at{" "}
+                    <strong>₱{Number(assignedFee?.proposedFee || 0).toFixed(2)}</strong>.
+                    Submit your e-wallet transfer proof; the product will become public after
+                    payment verification.
+                  </p>
                   {item.paymentReviewNote && item.paymentStatus === 'rejected' && <p className="mt-2 text-xs text-red-700">Admin note: {item.paymentReviewNote}</p>}
                   <button onClick={(e) => { e.stopPropagation(); onPayListing?.(item); }} className="mt-2 w-full rounded-lg bg-blue-900 py-2 text-xs font-semibold text-white hover:bg-blue-800">Pay Listing Fee</button>
                 </div>
