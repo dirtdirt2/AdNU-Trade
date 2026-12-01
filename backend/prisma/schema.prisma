@@ -55,10 +55,13 @@ model Product {
   title       String
   description String       @db.Text
   price       Decimal      @db.Decimal(10, 2)
+  // Captured during admin approval; a non-null snapshot locks the seller price.
+  approvedPrice Decimal?   @map("approved_price") @db.Decimal(10, 2)
+  listingFeeTier Int?      @map("listing_fee_tier")
   category    String
   condition   String       @default("Good")
   images      Json         // Stored as a JSON array of image URLs
-  status      String       @default("pending_review") // pending_review, fee_proposed, negotiating, awaiting_payment, payment_submitted, approved, paused, reserved, rejected, sold
+  status      String       @default("pending_review") // pending_review, awaiting_payment, payment_submitted, approved, paused, reserved, rejected, sold (legacy fee_proposed/negotiating values are migrated back to pending_review)
   listingFeeWaived Boolean      @default(false) @map("listing_fee_waived")
   submissionKey String? @map("submission_key") @db.VarChar(36)
   rejectionReason String?  @map("rejection_reason") @db.Text
@@ -81,7 +84,7 @@ model ListingFee {
   adminId     String   @map("admin_id")
   admin       User     @relation(fields: [adminId], references: [id])
   proposedFee Decimal  @map("proposed_fee") @db.Decimal(10, 2)
-  proposedBy  String   @map("proposed_by") // admin or seller
+  proposedBy  String   @map("proposed_by") // retained as admin for system-assigned fees and legacy records
   status      String   @default("pending") // pending, accepted, countered, rejected, waived
   message     String?  @db.Text
   payments    ListingPayment[]

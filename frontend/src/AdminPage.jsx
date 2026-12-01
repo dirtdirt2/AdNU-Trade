@@ -47,8 +47,7 @@ export default function AdminPage({ onLogout }) {
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
   // Review modal input states
-  const [reviewAction, setReviewAction] = useState('propose'); // propose | accept | counter | reject
-  const [proposedFee, setProposedFee] = useState('');
+  const [reviewAction, setReviewAction] = useState('approve'); // approve | reject
   const [adminNotes, setAdminNotes] = useState('');
 
   const apiBaseUrl = API_BASE_URL;
@@ -208,8 +207,8 @@ export default function AdminPage({ onLogout }) {
   const handleToggleFreeListings = async () => {
     const nextEnabled = !freeListingsEnabled;
     const confirmed = window.confirm(nextEnabled
-      ? 'Enable fee-free listings? All listings that have not been approved yet will become fee-free. Listings already negotiating a fee or awaiting payment will return to the admin review queue. Sellers will not need to pay, but an admin must still approve each listing before it becomes public.'
-      : 'Disable fee-free listings? Listings submitted while fee-free mode was ON keep their fee waiver. New listings will use the standard fee proposal and e-wallet payment process.');
+      ? 'Enable fee-free listings? Listings awaiting approval or payment will be fee-waived and returned to admin review where needed. Sellers will not need to pay, but an admin must still approve each listing before it becomes public.'
+      : 'Disable fee-free listings? Listings submitted while fee-free mode was ON keep their fee waiver. New approvals will use the automatic four-tier listing-fee schedule.');
     if (!confirmed) return;
 
     setIsSavingFreeListings(true);
@@ -228,7 +227,7 @@ export default function AdminPage({ onLogout }) {
       if (!res.ok) throw new Error(data.error || 'Could not update listing fee settings.');
       setFreeListingsEnabled(Boolean(data.freeListingsEnabled));
       if (selectedProduct) {
-        setReviewAction(data.freeListingsEnabled ? 'approve_free' : 'propose');
+        setReviewAction('approve');
         setSelectedProduct(null);
       }
       await Promise.all([fetchPendingProducts(), fetchPendingPayments()]);
@@ -306,26 +305,13 @@ export default function AdminPage({ onLogout }) {
       setApiError('Please enter a rejection reason so the seller knows why the listing was rejected.');
       return;
     }
-    if (['propose', 'counter'].includes(reviewAction) && freeListingsEnabled) {
-      setApiError('Fee negotiation is disabled while fee-free mode is enabled.');
-      return;
-    }
-    if (['propose', 'counter'].includes(reviewAction)) {
-      const fee = Number(proposedFee);
-      if (!Number.isSafeInteger(fee) || fee < 1 || fee > 99999999) {
-        setApiError('Enter a whole-number listing fee from ₱1 to ₱99,999,999. Decimals, zero, and negative amounts are not allowed.');
-        return;
-      }
-    }
-
     setIsLoading(true);
     setApiError(null);
     try {
       const token = localStorage.getItem('token') || sessionStorage.getItem('token');
       const payload = {
         action: reviewAction.toLowerCase(),
-        proposedFee: ['propose', 'counter'].includes(reviewAction) ? Number(proposedFee) : undefined,
-        message: adminNotes
+        message: adminNotes,
       };
 
       const res = await fetch(`${apiBaseUrl}/api/admin/products/${selectedProduct.id}/review`, {
@@ -380,8 +366,7 @@ export default function AdminPage({ onLogout }) {
   };
 
   const resetReviewForm = () => {
-    setReviewAction(freeListingsEnabled ? 'approve_free' : 'propose');
-    setProposedFee('');
+    setReviewAction('approve');
     setAdminNotes('');
     setActiveImageIndex(0);
   };
@@ -523,7 +508,7 @@ export default function AdminPage({ onLogout }) {
               <p className="text-xs text-slate-500 mt-1 max-w-2xl">
                 {freeListingsEnabled
                   ? 'Sellers pay no listing fee. Admin approval is still required before a listing becomes public.'
-                  : 'Approved listings follow the normal fee negotiation and e-wallet payment process.'}
+                  : 'After admin approval, the system assigns ₱3 for ₱1–₱49, ₱5 for ₱50–₱199, ₱8 for ₱200–₱999, or ₱15 for ₱1,000 and above. Sellers pay before publication.'}
               </p>
               {freeListingsEnabled && <p className="text-[11px] text-emerald-700 mt-1">Listings submitted while this is ON keep their fee waiver, even if the switch is later turned OFF.</p>}
             </div>
@@ -564,9 +549,9 @@ export default function AdminPage({ onLogout }) {
 
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
-                  <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">In Negotiation</p>
+                  <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Automatic Fee Tiers</p>
                   <h3 className="text-2xl font-black text-slate-800 mt-1">
-                    {products.filter(p => p.status === 'negotiating' || p.status === 'fee_proposed').length}
+                    4
                   </h3>
                 </div>
                 <div className="bg-blue-50 p-3 rounded-xl text-blue-600">
@@ -625,8 +610,6 @@ export default function AdminPage({ onLogout }) {
                 >
                   <option value="ALL">All Statuses</option>
                   <option value="pending_review">Pending Review</option>
-                  <option value="negotiating">Negotiating</option>
-                  <option value="fee_proposed">Fee Proposed</option>
                   <option value="approved">Approved</option>
                   <option value="rejected">Rejected</option>
                 </select>
@@ -636,7 +619,6 @@ export default function AdminPage({ onLogout }) {
             {/* Product Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredProducts.map((product) => {
-                const latestFee = product.listingFees?.[0]?.proposedFee || product.listingFee || 0;
                 const sellerName = product.seller?.fullName || product.seller?.name || 'AdNU Student';
                 const sellerEmail = product.seller?.email || 'student@adnu.edu.ph';
 
@@ -657,9 +639,7 @@ export default function AdminPage({ onLogout }) {
                               onClick={() => {
                                 setSelectedProduct(product);
                                 setActiveImageIndex(0);
-                                const latest = product.listingFees?.[0]?.proposedFee || product.listingFee || '';
-                                setProposedFee(String(latest));
-                                setReviewAction((freeListingsEnabled || product.listingFeeWaived) && product.status === 'pending_review' ? 'approve_free' : product.status === 'pending_review' ? 'propose' : 'accept');
+                                setReviewAction('approve');
                                 setAdminNotes('');
                               }}
                             />
@@ -667,9 +647,7 @@ export default function AdminPage({ onLogout }) {
                               onClick={() => {
                                 setSelectedProduct(product);
                                 setActiveImageIndex(0);
-                                const latest = product.listingFees?.[0]?.proposedFee || product.listingFee || '';
-                                setProposedFee(String(latest));
-                                setReviewAction((freeListingsEnabled || product.listingFeeWaived) && product.status === 'pending_review' ? 'approve_free' : product.status === 'pending_review' ? 'propose' : 'accept');
+                                setReviewAction('approve');
                                 setAdminNotes('');
                               }}
                               className="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white font-medium text-xs gap-1.5"
@@ -698,7 +676,6 @@ export default function AdminPage({ onLogout }) {
                           <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                             product.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
                             product.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                            product.status === 'negotiating' ? 'bg-purple-100 text-purple-800' :
                             'bg-amber-100 text-amber-800'
                           }`}>
                             {product.status.replace(/_/g, ' ')}
@@ -728,15 +705,14 @@ export default function AdminPage({ onLogout }) {
                     {/* Action Footer Button */}
                     <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
                       <div className="text-xs">
-                        <span className="text-slate-400">Current Fee: </span>
-                        <span className="font-bold text-slate-700">{freeListingsEnabled || product.listingFeeWaived ? 'Waived' : `₱${latestFee}`}</span>
+                        <span className="text-slate-400">Listing fee: </span>
+                        <span className="font-bold text-slate-700">{freeListingsEnabled || product.listingFeeWaived ? 'Waived' : 'Assigned after approval'}</span>
                       </div>
                       <button
                         onClick={() => {
                           setSelectedProduct(product);
                           setActiveImageIndex(0);
-                          setProposedFee(String(latestFee));
-                          setReviewAction((freeListingsEnabled || product.listingFeeWaived) && product.status === 'pending_review' ? 'approve_free' : product.status === 'pending_review' ? 'propose' : 'accept');
+                          setReviewAction('approve');
                           setAdminNotes('');
                         }}
                         className="bg-blue-900 hover:bg-blue-800 text-white text-xs px-3.5 py-1.5 rounded-xl font-bold flex items-center space-x-1 transition"
@@ -789,7 +765,7 @@ export default function AdminPage({ onLogout }) {
                   </div>
                   <p className="text-sm text-slate-600">Seller: <strong>{payment.seller?.fullName}</strong> · {payment.seller?.email}</p>
                   <div className="grid gap-1 text-sm text-slate-600 sm:grid-cols-2">
-                    <p>Agreed fee: <strong className="text-slate-900">₱{Number(payment.amount).toFixed(2)}</strong></p>
+                    <p>Assigned fee: <strong className="text-slate-900">₱{Number(payment.amount).toFixed(2)}</strong>{payment.product?.listingFeeTier ? <span className="text-xs text-slate-500"> · Tier {payment.product.listingFeeTier}</span> : null}</p>
                     <p>E-wallet: <strong className="text-slate-900">{payment.walletProvider}</strong></p>
                     <p>Sender: <strong className="text-slate-900">{payment.senderName || 'Not provided'}</strong></p>
                     <p>Reference: <strong className="text-slate-900">{payment.referenceNumber}</strong></p>
@@ -934,65 +910,35 @@ export default function AdminPage({ onLogout }) {
                 </div>
                 <div className="pt-2 flex flex-wrap justify-between gap-2 text-xs font-semibold text-slate-700">
                   <span>Price: ₱{selectedProduct.price}</span>
-                  <span>Seller Fee: {freeListingsEnabled || selectedProduct.listingFeeWaived ? 'Waived' : `₱${selectedProduct.listingFees?.[0]?.proposedFee || selectedProduct.listingFee || 0}`}</span>
+                  <span>Listing Fee: {freeListingsEnabled || selectedProduct.listingFeeWaived ? 'Waived' : 'Automatically assigned after approval'}</span>
                 </div>
               </div>
 
-              {selectedProduct.listingFees?.length > 0 && (
-                <div className="space-y-2 rounded-2xl border border-slate-200 p-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Fee negotiation history</h4>
-                  {[...selectedProduct.listingFees].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)).map((fee) => (
-                    <div key={fee.id} className="rounded-xl bg-slate-50 p-3 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <strong>{fee.proposedBy === 'admin' ? 'Admin offer' : 'Seller counter-offer'}</strong>
-                        <strong>₱{Number(fee.proposedFee).toFixed(2)}</strong>
-                      </div>
-                      <p className="mt-1 text-slate-500">{fee.status} · {new Date(fee.createdAt).toLocaleString()}</p>
-                      {fee.message && <p className="mt-1 text-slate-700 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">“{fee.message}”</p>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Action Selector Buttons */}
+              {/* Admin approval now triggers the automatic fee assignment. */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-600 block">Select Decision Action</label>
+                <label className="text-xs font-bold text-slate-600 block">Review Decision</label>
                 <div className="grid grid-cols-2 gap-2">
-                  {freeListingsEnabled || selectedProduct.listingFeeWaived ? (
-                    selectedProduct.status === 'pending_review' && (
-                      <button type="button" onClick={() => setReviewAction('approve_free')} className={`rounded-xl border px-3 py-2 text-xs font-bold ${reviewAction === 'approve_free' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>Approve Listing (Free)</button>
-                    )
-                  ) : selectedProduct.status === 'pending_review' ? (
-                    <button type="button" onClick={() => setReviewAction('propose')} className={`rounded-xl border px-3 py-2 text-xs font-bold ${reviewAction === 'propose' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>Propose Fee</button>
-                  ) : (
-                    <>
-                      <button type="button" onClick={() => setReviewAction('accept')} className={`rounded-xl border px-3 py-2 text-xs font-bold ${reviewAction === 'accept' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>Accept Seller Fee</button>
-                      <button type="button" onClick={() => setReviewAction('counter')} className={`rounded-xl border px-3 py-2 text-xs font-bold ${reviewAction === 'counter' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>Counter Fee</button>
-                    </>
-                  )}
-                  <button type="button" onClick={() => setReviewAction('reject')} className={`rounded-xl border px-3 py-2 text-xs font-bold ${reviewAction === 'reject' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>Reject Listing</button>
+                  <button
+                    type="button"
+                    onClick={() => setReviewAction('approve')}
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold ${reviewAction === 'approve' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}
+                  >
+                    {freeListingsEnabled || selectedProduct.listingFeeWaived ? 'Approve Listing (Free)' : 'Approve & Assign Fee'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReviewAction('reject')}
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold ${reviewAction === 'reject' ? 'border-red-600 bg-red-600 text-white' : 'border-slate-200 bg-white text-slate-700'}`}
+                  >
+                    Reject Listing
+                  </button>
                 </div>
+                {!freeListingsEnabled && !selectedProduct.listingFeeWaived && (
+                  <p className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">
+                    Approving locks the selling price and automatically assigns one of the four listing-fee tiers. The seller will see the fee only after approval and must pay it before publication.
+                  </p>
+                )}
               </div>
-
-              {/* Counter Offer Input Field */}
-              {['propose', 'counter'].includes(reviewAction) && (
-                <div className="space-y-1 bg-blue-50/50 p-3 rounded-2xl border border-blue-100">
-                  <label className="text-xs font-bold text-blue-900 block">{reviewAction === 'propose' ? 'Proposed Listing Fee (₱)' : 'Admin Counter-Offer (₱)'}</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="99999999"
-                    step="1"
-                    inputMode="numeric"
-                    required
-                    value={proposedFee}
-                    onChange={(e) => setProposedFee(e.target.value)}
-                    placeholder="Enter new fee amount..."
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                  <p className="text-[11px] text-slate-500">Whole numbers only (₱1–₱99,999,999). Zero, negative values, and decimals are not accepted.</p>
-                </div>
-              )}
 
               {/* Admin Note Box */}
               <div className="space-y-1">
@@ -1002,7 +948,7 @@ export default function AdminPage({ onLogout }) {
                   maxLength={1000}
                   value={adminNotes}
                   onChange={(e) => setAdminNotes(e.target.value)}
-                  placeholder={reviewAction === 'reject' ? 'Explain why this listing is being rejected...' : reviewAction === 'approve_free' ? 'Add an optional message to the seller...' : 'Add context for your proposed fee or counter-offer...'}
+                  placeholder={reviewAction === 'reject' ? 'Explain why this listing is being rejected...' : 'Add an optional message to the seller...'}
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -1023,7 +969,7 @@ export default function AdminPage({ onLogout }) {
                 disabled={isLoading}
                 className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white shadow-md transition disabled:opacity-50"
               >
-                {isLoading ? 'Submitting...' : reviewAction === 'approve_free' ? 'Approve Listing (Free)' : reviewAction === 'accept' ? 'Accept Seller Fee' : reviewAction === 'propose' ? 'Send Fee Proposal' : reviewAction === 'counter' ? 'Send Counter-Offer' : 'Reject Listing'}
+                {isLoading ? 'Submitting...' : reviewAction === 'approve' ? (freeListingsEnabled || selectedProduct.listingFeeWaived ? 'Approve Listing (Free)' : 'Approve & Assign Fee') : 'Reject Listing'}
               </button>
             </div>
 

@@ -5,6 +5,7 @@ const prisma = new PrismaClient();
 const { verifyToken } = require('../middleware/auth');
 const { createNotification } = require('../utils/notifications');
 const { getPaymentProofUrl } = require('../utils/cloudinaryProofs');
+const { getListingFeeForPrice } = require('../utils/listingFeeRules');
 
 const verifyAdmin = (req, res, next) => {
   if (req.user.role !== 'admin') {
@@ -64,7 +65,7 @@ router.put('/settings/free-listings', async (req, res) => {
         const affectedProductIds = affectedProducts.map((product) => product.id);
         if (affectedProductIds.length) {
           await tx.listingFee.updateMany({
-            where: { productId: { in: affectedProductIds }, status: { in: ['pending', 'accepted'] } },
+            where: { productId: { in: affectedProductIds }, status: { in: ['pending', 'accepted', 'countered'] } },
             data: { status: 'waived' },
           });
 
@@ -104,8 +105,8 @@ router.put('/settings/free-listings', async (req, res) => {
     res.json({
       freeListingsEnabled: enabled,
       message: enabled
-        ? 'Fee-free mode enabled. All unapproved listings are now fee-waived; in-progress negotiations and payments were closed, and affected listings returned to admin review.'
-        : 'Fee-free mode disabled. Listings already submitted while fee-free mode was enabled keep their fee waiver; new listings use the standard fee process.',
+        ? 'Fee-free mode enabled. Unapproved and unpaid listings are fee-waived; any submitted payment awaiting verification is rejected, and listings requiring a fresh decision return to admin review.'
+        : 'Fee-free mode disabled. Listings already submitted while fee-free mode was enabled keep their fee waiver; new approvals use the automatic four-tier fee schedule.',
     });
   } catch (error) {
     console.error('Error updating fee-free listing setting:', error);
@@ -149,22 +150,13 @@ router.post('/approve-admin/:id', async (req, res) => {
   }
 });
 
-// Initial review and seller/admin fee negotiation queue.
+// New listings wait here until an administrator approves or rejects them.
 router.get('/products/pending', async (req, res) => {
   try {
     const pendingProducts = await prisma.product.findMany({
-      where: {
-        OR: [
-          { status: 'pending_review' },
-          {
-            status: 'negotiating',
-            listingFees: { some: { status: 'pending', proposedBy: 'seller' } },
-          },
-        ],
-      },
+      where: { status: 'pending_review' },
       include: {
         seller: { select: { id: true, fullName: true, email: true, role: true } },
-        listingFees: { orderBy: { createdAt: 'desc' } },
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -175,71 +167,49 @@ router.get('/products/pending', async (req, res) => {
   }
 });
 
-// Admin can approve a fee-waived listing, negotiate a standard fee, or reject a listing.
+// Approval assigns the fixed fee from the submitted selling price. The seller
+// sees the fee only after this transaction commits. The approved price is
+// snapshotted so it cannot be changed after approval.
 router.post('/products/:id/review', async (req, res) => {
   try {
     const productId = req.params.id;
     const adminId = req.user.userId;
     const action = String(req.body.action || '').trim().toLowerCase();
     const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
-    if (message.length > 1000) return res.status(400).json({ error: 'The negotiation message must be 1,000 characters or fewer.' });
-    if (action === 'reject' && !message) return res.status(400).json({ error: 'A rejection reason is required so the seller receives an explanation.' });
 
-    const product = await prisma.product.findUnique({
-      where: { id: productId },
-      include: { listingFees: { orderBy: { createdAt: 'desc' }, take: 1 } },
-    });
+    if (message.length > 1000) {
+      return res.status(400).json({ error: 'The message must be 1,000 characters or fewer.' });
+    }
+    if (!['approve', 'approve_free', 'reject'].includes(action)) {
+      return res.status(400).json({ error: 'Invalid review action. Choose approve or reject.' });
+    }
+    if (action === 'reject' && !message) {
+      return res.status(400).json({ error: 'A rejection reason is required so the seller receives an explanation.' });
+    }
+
+    const product = await prisma.product.findUnique({ where: { id: productId } });
     if (!product) return res.status(404).json({ error: 'Product not found.' });
-
-    const latestFee = product.listingFees[0];
-
-    if (action === 'approve_free') {
-      const freeListingsEnabled = await getFreeListingsEnabled();
-      if (!freeListingsEnabled && !product.listingFeeWaived) {
-        return res.status(409).json({ error: 'This listing is not eligible for fee-free approval. Use the standard listing-fee review process.' });
-      }
-      if (product.status !== 'pending_review') {
-        return res.status(400).json({ error: 'Only listings awaiting initial admin review can be approved for free.' });
-      }
-
-      const result = await prisma.$transaction(async (tx) => {
-        const productTransition = await tx.product.updateMany({
-          where: { id: productId, status: 'pending_review' },
-          data: { status: 'approved', listingFeeWaived: true },
-        });
-        if (productTransition.count !== 1) {
-          throw new Error('This listing is no longer awaiting review. Refresh the queue.');
-        }
-        await createNotification(tx, {
-          userId: product.sellerId,
-          type: 'listing_approved',
-          title: 'Your listing is now public',
-          body: `"${product.title}" was approved and is now visible in the marketplace.${message ? `\n\nMessage from the administrator: ${message}` : ''}`,
-          link: '#/listings',
-          entityId: productId,
-        });
-        const updatedProduct = await tx.product.findUnique({ where: { id: productId } });
-        return { product: updatedProduct };
-      });
-      return res.json({
-        message: 'Listing approved for free and published on the marketplace.',
-        ...result,
-      });
+    if (product.status !== 'pending_review') {
+      return res.status(409).json({ error: 'This listing is no longer awaiting initial admin review. Refresh the queue.' });
     }
 
     if (action === 'reject') {
       const result = await prisma.$transaction(async (tx) => {
-        if (latestFee?.status === 'pending') {
-          await tx.listingFee.updateMany({
-            where: { id: latestFee.id, status: 'pending' },
-            data: { status: 'rejected' },
-          });
-        }
         const productTransition = await tx.product.updateMany({
-          where: { id: productId, status: { in: ['pending_review', 'negotiating'] } },
+          where: { id: productId, status: 'pending_review' },
           data: { status: 'rejected', rejectionReason: message },
         });
-        if (productTransition.count !== 1) throw new Error('This listing is no longer in the review queue. Refresh the page.');
+        if (productTransition.count !== 1) {
+          const error = new Error('This listing is no longer in the review queue. Refresh the page.');
+          error.statusCode = 409;
+          throw error;
+        }
+
+        await tx.listingFee.updateMany({
+          where: { productId, status: 'pending' },
+          data: { status: 'rejected' },
+        });
+
         await createNotification(tx, {
           userId: product.sellerId,
           type: 'listing_rejected',
@@ -248,104 +218,122 @@ router.post('/products/:id/review', async (req, res) => {
           link: '#/listings',
           entityId: productId,
         });
-        const updatedProduct = await tx.product.findUnique({ where: { id: productId } });
-        return { product: updatedProduct };
-      });
-      return res.json({
-        message: 'Product listing rejected and the seller has been notified.',
-        product: result.product,
-      });
-    }
 
-    if (['accept', 'propose', 'counter'].includes(action) && (await getFreeListingsEnabled() || product.listingFeeWaived)) {
-      return res.status(409).json({ error: 'Listing fee negotiation is disabled while fee-free mode is enabled. Approve the listing for free or reject it.' });
-    }
-
-    if (action === 'accept') {
-      if (!latestFee || latestFee.status !== 'pending' || latestFee.proposedBy !== 'seller' || product.status !== 'negotiating') {
-        return res.status(400).json({ error: 'There is no pending seller counter-offer to accept.' });
-      }
-      const updatedProduct = await prisma.$transaction(async (tx) => {
-        const feeTransition = await tx.listingFee.updateMany({
-          where: { id: latestFee.id, status: 'pending', proposedBy: 'seller' },
-          data: { status: 'accepted' },
-        });
-        if (feeTransition.count !== 1) throw new Error('This counter-offer has already been answered. Refresh the queue.');
-        const productTransition = await tx.product.updateMany({
-          where: { id: productId, status: 'negotiating' },
-          data: { status: 'awaiting_payment' },
-        });
-        if (productTransition.count !== 1) throw new Error('This listing is no longer negotiating. Refresh the queue.');
-        await tx.message.create({
-          data: {
-            productId,
-            senderId: adminId,
-            receiverId: product.sellerId,
-            content: `Your counter-offer of ₱${Number(latestFee.proposedFee).toFixed(2)} has been accepted. Please pay the agreed fee using the e-wallet instructions in My Listings.`,
-          },
-        });
         return tx.product.findUnique({ where: { id: productId } });
       });
+
       return res.json({
-        message: 'Seller counter-offer accepted. The seller must pay the agreed listing fee before the product is published.',
-        product: updatedProduct,
+        message: 'Product listing rejected and the seller has been notified.',
+        product: result,
       });
     }
 
-    if (action === 'propose' || action === 'counter') {
-      const fee = Number(req.body.proposedFee);
-      if (!Number.isSafeInteger(fee) || fee < 1 || fee > 99999999) {
-        return res.status(400).json({ error: 'Enter a whole-number listing fee from ₱1 to ₱99,999,999. Decimals, zero, and negative amounts are not allowed.' });
+    const requestedFreeApproval = action === 'approve_free';
+    const result = await prisma.$transaction(async (tx) => {
+      const currentProduct = await tx.product.findFirst({
+        where: { id: productId, status: 'pending_review' },
+      });
+      if (!currentProduct) {
+        const error = new Error('This listing is no longer awaiting review. Refresh the queue.');
+        error.statusCode = 409;
+        throw error;
       }
 
-      if (action === 'propose' && (product.status !== 'pending_review' || latestFee?.status === 'pending')) {
-        return res.status(400).json({ error: 'A first fee can only be proposed while a listing is awaiting its initial review.' });
-      }
-      if (action === 'counter' && (!latestFee || latestFee.status !== 'pending' || latestFee.proposedBy !== 'seller')) {
-        return res.status(400).json({ error: 'You can only counter a pending seller offer.' });
+      const freeListingsEnabled = await getFreeListingsEnabled(tx);
+      const feeWaived = freeListingsEnabled || currentProduct.listingFeeWaived;
+
+      if (requestedFreeApproval && !feeWaived) {
+        const error = new Error('This listing is not eligible for fee-free approval.');
+        error.statusCode = 409;
+        throw error;
       }
 
-      const result = await prisma.$transaction(async (tx) => {
-        if (latestFee?.status === 'pending') {
-          const feeTransition = await tx.listingFee.updateMany({
-            where: { id: latestFee.id, status: 'pending', proposedBy: 'seller' },
-            data: { status: 'countered' },
-          });
-          if (feeTransition.count !== 1) throw new Error('This seller offer has already been answered. Refresh the queue.');
-        }
-        const listingFee = await tx.listingFee.create({
+      // If this listing was previously approved and returned to review by the
+      // fee-free switch, preserve its original price snapshot. Otherwise the
+      // current pending-review price becomes the approval snapshot.
+      const approvedPrice = currentProduct.approvedPrice ?? currentProduct.price;
+      if (Number(approvedPrice) !== Number(currentProduct.price)) {
+        const error = new Error('The listing price no longer matches its approved price snapshot. Refresh the queue and review it again.');
+        error.statusCode = 409;
+        throw error;
+      }
+      const { tier, fee } = getListingFeeForPrice(Number(approvedPrice));
+
+      // Include the exact price read in this transaction in the conditional
+      // transition. This prevents a concurrent seller edit from receiving a
+      // fee calculated against a stale price.
+      const productTransition = await tx.product.updateMany({
+        where: {
+          id: productId,
+          status: 'pending_review',
+          price: currentProduct.price,
+          approvedPrice: currentProduct.approvedPrice,
+        },
+        data: {
+          status: feeWaived ? 'approved' : 'awaiting_payment',
+          approvedPrice,
+          listingFeeTier: tier,
+          listingFeeWaived: feeWaived,
+          rejectionReason: null,
+        },
+      });
+      if (productTransition.count !== 1) {
+        const error = new Error('The listing changed while it was being approved. Refresh the queue and try again.');
+        error.statusCode = 409;
+        throw error;
+      }
+
+      let assignedFee = null;
+      if (!feeWaived) {
+        // No seller/admin negotiation: create the final accepted fee record now.
+        // The existing payment endpoints continue to use this accepted record.
+        await tx.listingFee.updateMany({
+          where: { productId, status: { in: ['pending', 'countered'] } },
+          data: { status: 'rejected' },
+        });
+        assignedFee = await tx.listingFee.create({
           data: {
             productId,
             adminId,
             proposedFee: fee,
             proposedBy: 'admin',
-            status: 'pending',
-            message: message || null,
+            status: 'accepted',
+            message: `Automatically assigned Tier ${tier} from the approved selling price.`,
           },
         });
-        const productTransition = await tx.product.updateMany({
-          where: { id: productId, status: action === 'propose' ? 'pending_review' : 'negotiating' },
-          data: { status: action === 'propose' ? 'fee_proposed' : 'negotiating' },
-        });
-        if (productTransition.count !== 1) throw new Error('This listing is no longer in the expected review state. Refresh the queue.');
-        const updatedProduct = await tx.product.findUnique({ where: { id: productId } });
-        const offerMessage = `Listing fee ${action === 'propose' ? 'proposal' : 'counter-offer'}: ₱${fee.toFixed(2)}.${message ? ` Message: ${message}` : ''}`;
-        await tx.message.create({
-          data: { productId, senderId: adminId, receiverId: product.sellerId, content: offerMessage },
-        });
-        return { listingFee, product: updatedProduct };
+      }
+
+      const notificationBody = feeWaived
+        ? `"${currentProduct.title}" was approved and is now visible in the marketplace. Its listing fee has been waived; no payment is required.${message ? `\n\nMessage from the administrator: ${message}` : ''}`
+        : `"${currentProduct.title}" was approved. Based on its selling price of ₱${Number(approvedPrice).toFixed(2)}, the system automatically assigned Tier ${tier} with a fixed listing fee of ₱${fee}. Your selling price and assigned fee are now locked. Submit your e-wallet payment proof to make the product public.${message ? `\n\nMessage from the administrator: ${message}` : ''}`;
+
+      await createNotification(tx, {
+        userId: currentProduct.sellerId,
+        type: feeWaived ? 'listing_approved' : 'listing_fee_assigned',
+        title: feeWaived ? 'Your listing is now public' : 'Your listing was approved — fee assigned',
+        body: notificationBody,
+        link: '#/listings',
+        entityId: productId,
       });
 
-      return res.status(201).json({
-        message: action === 'propose' ? 'Listing fee proposed to seller.' : 'Counter-offer sent to seller.',
-        ...result,
+      const updatedProduct = await tx.product.findUnique({
+        where: { id: productId },
+        include: { listingFees: { orderBy: { createdAt: 'desc' }, take: 1 } },
       });
-    }
+      return { product: updatedProduct, assignedFee };
+    });
 
-    return res.status(400).json({ error: 'Invalid review action.' });
+    return res.json({
+      message: result.product.listingFeeWaived
+        ? 'Listing approved for free and published on the marketplace.'
+        : `Listing approved. Tier ${result.product.listingFeeTier} assigned a fixed ₱${Number(result.assignedFee.proposedFee).toFixed(2)} fee. The seller must pay before the product becomes public.`,
+      ...result,
+    });
   } catch (error) {
     console.error('Error reviewing product:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    res.status(error.statusCode || 500).json({
+      error: error.statusCode ? error.message : 'Internal server error',
+    });
   }
 });
 
@@ -355,7 +343,7 @@ router.get('/listing-payments/pending', async (req, res) => {
     const payments = await prisma.listingPayment.findMany({
       where: { status: 'submitted' },
       include: {
-        product: { select: { id: true, title: true, category: true, price: true } },
+        product: { select: { id: true, title: true, category: true, price: true, listingFeeTier: true, approvedPrice: true } },
         seller: { select: { id: true, fullName: true, email: true } },
         listingFee: { select: { id: true, proposedFee: true, proposedBy: true } },
       },

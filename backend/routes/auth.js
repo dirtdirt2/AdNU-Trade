@@ -10,7 +10,7 @@ const jwt = require('jsonwebtoken');
 const { sendOtpEmail } = require('../utils/mailer');
 
 // Keep these versions synchronized with the frontend legal documents.
-const TERMS_VERSION = '1.0';
+const TERMS_VERSION = '1.1';
 const PRIVACY_NOTICE_VERSION = '1.0';
 const AFFILIATION_CONSENT_VERSION = '1.0';
 

@@ -223,7 +223,7 @@ export default function ProfilePage() {
   ];
 
   const actionsFor = (listing) => ({
-    edit: () => setModal({ type: 'listing', item: { id: listing.id, name: listing.name, price: String(listing.price), category: listing.category, condition: listing.condition, desc: listing.desc } }),
+    edit: () => setModal({ type: 'listing', item: { id: listing.id, name: listing.name, price: String(listing.price), category: listing.category, condition: listing.condition, desc: listing.desc, priceLocked: listing.approvedPrice !== null && listing.approvedPrice !== undefined } }),
     sold: () => updateListingStatus(listing.id, 'sold'),
     pause: () => updateListingStatus(listing.id, listing.status === 'paused' ? 'resume' : 'pause'),
     del: () => setModal({ type: 'delete', item: listing }),

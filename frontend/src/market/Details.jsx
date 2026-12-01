@@ -475,7 +475,7 @@ export function SellModal({ onClose, onAdd }) {
           <p className="mt-1 text-xs text-slate-500">Enter a whole-number price only (₱1–₱99,999,999). Decimals are not allowed.</p>
         </LabelField>
         <p className="rounded-xl border border-blue-100 bg-blue-50 px-3.5 py-3 text-xs leading-relaxed text-blue-900">
-          After you submit this listing, an administrator will review it and propose a listing fee. You can accept the fee or negotiate it before making a payment.
+          After you submit this listing, an administrator will review it. Once your product is approved, the listing fee will be automatically calculated from its selling price and shown to you. You will need to pay the assigned fee before your product becomes public. If fee-free mode is enabled, no listing-fee payment will be required.
         </p>
 
         <div className="grid grid-cols-2 gap-3">
