@@ -25,6 +25,38 @@ const getFreeListingsEnabled = async (client = prisma) => {
   return Boolean(setting?.value);
 };
 
+// Admin dashboard analytics. Test products are excluded from all product metrics.
+router.get('/analytics', async (_req, res) => {
+  try {
+    const [
+      registeredEmails,
+      soldItems,
+      totalListedItems,
+      activeListings,
+    ] = await Promise.all([
+      prisma.user.count(),
+      prisma.product.count({
+        where: { isTestProduct: false, status: 'sold' },
+      }),
+      prisma.product.count({
+        where: { isTestProduct: false },
+      }),
+      prisma.product.count({
+        where: { isTestProduct: false, status: 'approved' },
+      }),
+    ]);
+
+    return res.json({
+      registeredEmails,
+      soldItems,
+      totalListedItems,
+      activeListings,
+    });
+  } catch (error) {
+    console.error('Error fetching admin analytics:', error);
+    return res.status(500).json({ error: 'Could not load admin analytics.' });
+  }
+});
 // The fee-free switch is stored in MySQL so it persists across admin sessions/restarts.
 router.get('/settings/free-listings', async (_req, res) => {
   try {
@@ -176,6 +208,11 @@ router.post('/products/:id/review', async (req, res) => {
     const adminId = req.user.userId;
     const action = String(req.body.action || '').trim().toLowerCase();
     const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
+    const isTestProduct = req.body.isTestProduct === undefined ? false : req.body.isTestProduct;
+
+    if (typeof isTestProduct !== 'boolean') {
+      return res.status(400).json({ error: 'isTestProduct must be a boolean.' });
+    }
 
     if (message.length > 1000) {
       return res.status(400).json({ error: 'The message must be 1,000 characters or fewer.' });
@@ -197,7 +234,11 @@ router.post('/products/:id/review', async (req, res) => {
       const result = await prisma.$transaction(async (tx) => {
         const productTransition = await tx.product.updateMany({
           where: { id: productId, status: 'pending_review' },
-          data: { status: 'rejected', rejectionReason: message },
+          data: {
+            status: 'rejected',
+            rejectionReason: message,
+            isTestProduct,
+          },
         });
         if (productTransition.count !== 1) {
           const error = new Error('This listing is no longer in the review queue. Refresh the page.');
@@ -271,6 +312,7 @@ router.post('/products/:id/review', async (req, res) => {
         },
         data: {
           status: feeWaived ? 'approved' : 'awaiting_payment',
+          isTestProduct,
           approvedPrice,
           listingFeeTier: tier,
           listingFeeWaived: feeWaived,
