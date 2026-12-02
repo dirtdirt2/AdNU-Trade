@@ -46,9 +46,19 @@ export default function AdminPage({ onLogout }) {
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
+  // Admin dashboard analytics
+  const [analytics, setAnalytics] = useState({
+    registeredEmails: 0,
+    soldItems: 0,
+    totalListedItems: 0,
+    activeListings: 0,
+  });
+  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
+
   // Review modal input states
   const [reviewAction, setReviewAction] = useState('approve'); // approve | reject
   const [adminNotes, setAdminNotes] = useState('');
+  const [isTestProduct, setIsTestProduct] = useState(false);
 
   const apiBaseUrl = API_BASE_URL;
 
@@ -146,6 +156,36 @@ export default function AdminPage({ onLogout }) {
     }
   };
 
+  // Fetch database-backed admin dashboard analytics
+  const fetchAdminAnalytics = async () => {
+    setIsLoadingAnalytics(true);
+    try {
+      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+      const res = await fetch(`${apiBaseUrl}/api/admin/analytics`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not load admin analytics.');
+      }
+
+      setAnalytics({
+        registeredEmails: Number(data.registeredEmails) || 0,
+        soldItems: Number(data.soldItems) || 0,
+        totalListedItems: Number(data.totalListedItems) || 0,
+        activeListings: Number(data.activeListings) || 0,
+      });
+    } catch (err) {
+      setApiError(err.message || 'Could not load admin analytics.');
+    } finally {
+      setIsLoadingAnalytics(false);
+    }
+  };
+
   // Fetch pending admin accounts from backend API
   const fetchPendingAdmins = async () => {
     setIsLoading(true);
@@ -229,6 +269,7 @@ export default function AdminPage({ onLogout }) {
       if (selectedProduct) {
         setReviewAction('approve');
         setSelectedProduct(null);
+        setIsTestProduct(false);
       }
       await Promise.all([fetchPendingProducts(), fetchPendingPayments()]);
       setApiError(null);
@@ -284,6 +325,7 @@ export default function AdminPage({ onLogout }) {
       if (!res.ok) throw new Error(data.error || 'Could not review payment.');
       await fetchPendingPayments();
       await fetchPendingProducts();
+      await fetchAdminAnalytics();
     } catch (err) {
       setApiError(err.message);
     } finally {
@@ -296,6 +338,7 @@ export default function AdminPage({ onLogout }) {
     fetchPendingAdmins();
     fetchPendingPayments();
     fetchListingFeeSettings();
+    fetchAdminAnalytics();
   }, []);
 
   // Submit product review directly to backend API
@@ -312,6 +355,7 @@ export default function AdminPage({ onLogout }) {
       const payload = {
         action: reviewAction.toLowerCase(),
         message: adminNotes,
+        isTestProduct,
       };
 
       const res = await fetch(`${apiBaseUrl}/api/admin/products/${selectedProduct.id}/review`, {
@@ -329,6 +373,7 @@ export default function AdminPage({ onLogout }) {
       }
 
       await fetchPendingProducts();
+      await fetchAdminAnalytics();
       setSelectedProduct(null);
       resetReviewForm();
     } catch (err) {
@@ -368,6 +413,7 @@ export default function AdminPage({ onLogout }) {
   const resetReviewForm = () => {
     setReviewAction('approve');
     setAdminNotes('');
+    setIsTestProduct(false);
     setActiveImageIndex(0);
   };
 
@@ -456,7 +502,7 @@ export default function AdminPage({ onLogout }) {
             </div>
 
             <button
-              onClick={() => { fetchPendingProducts(); fetchPendingAdmins(); fetchPendingPayments(); }}
+              onClick={() => { fetchPendingProducts(); fetchAdminAnalytics(); fetchPendingAdmins(); fetchPendingPayments(); }}
               className="bg-yellow-500 hover:bg-yellow-400 text-blue-950 text-xs px-3.5 py-2 rounded-xl font-bold transition shadow-sm"
             >
               {isLoading ? 'Refreshing...' : 'Refresh'}
@@ -533,45 +579,112 @@ export default function AdminPage({ onLogout }) {
         {/* TAB 1: PRODUCT REVIEW QUEUE */}
         {activeTab === 'products' && (
           <>
-            {/* Quick Metric Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            {/* Database-backed Analytics */}
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-4">
                 <div>
-                  <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Pending Review</p>
-                  <h3 className="text-2xl font-black text-slate-800 mt-1">
-                    {products.filter(p => p.status === 'pending_review').length}
-                  </h3>
+                  <h2 className="text-sm font-black uppercase tracking-wider text-slate-700">Platform Analytics</h2>
+                  <p className="text-xs text-slate-400 mt-1">Live database counts. Test products are excluded from product metrics.</p>
                 </div>
-                <div className="bg-amber-50 p-3 rounded-xl text-amber-600">
-                  <Clock className="w-6 h-6" />
-                </div>
+                {isLoadingAnalytics && (
+                  <span className="text-xs font-semibold text-slate-400">Updating...</span>
+                )}
               </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-                <div>
-                  <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Automatic Fee Tiers</p>
-                  <h3 className="text-2xl font-black text-slate-800 mt-1">
-                    4
-                  </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Registered Emails</p>
+                    <h3 className="text-2xl font-black text-slate-800 mt-1">
+                      {isLoadingAnalytics ? '-' : analytics.registeredEmails.toLocaleString()}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-1">All registered accounts</p>
+                  </div>
+                  <div className="bg-blue-50 p-3 rounded-xl text-blue-600">
+                    <Users className="w-6 h-6" />
+                  </div>
                 </div>
-                <div className="bg-blue-50 p-3 rounded-xl text-blue-600">
-                  <DollarSign className="w-6 h-6" />
-                </div>
-              </div>
 
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-                <div>
-                  <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Total Queue Items</p>
-                  <h3 className="text-2xl font-black text-slate-800 mt-1">
-                    {products.length}
-                  </h3>
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Sold Items</p>
+                    <h3 className="text-2xl font-black text-slate-800 mt-1">
+                      {isLoadingAnalytics ? '-' : analytics.soldItems.toLocaleString()}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-1">Completed sales status</p>
+                  </div>
+                  <div className="bg-emerald-50 p-3 rounded-xl text-emerald-600">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
                 </div>
-                <div className="bg-emerald-50 p-3 rounded-xl text-emerald-600">
-                  <CheckCircle2 className="w-6 h-6" />
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Total Listed Items</p>
+                    <h3 className="text-2xl font-black text-slate-800 mt-1">
+                      {isLoadingAnalytics ? '-' : analytics.totalListedItems.toLocaleString()}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-1">All listing statuses</p>
+                  </div>
+                  <div className="bg-violet-50 p-3 rounded-xl text-violet-600">
+                    <Tag className="w-6 h-6" />
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Active Listings</p>
+                    <h3 className="text-2xl font-black text-slate-800 mt-1">
+                      {isLoadingAnalytics ? '-' : analytics.activeListings.toLocaleString()}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-1">Approved listings</p>
+                  </div>
+                  <div className="bg-amber-50 p-3 rounded-xl text-amber-600">
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
                 </div>
               </div>
             </div>
 
+            {/* Admin Queue Metrics */}
+            <div className="mb-8">
+              <h2 className="text-sm font-black uppercase tracking-wider text-slate-700 mb-4">Admin Queue</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Pending Review</p>
+                    <h3 className="text-2xl font-black text-slate-800 mt-1">
+                      {products.filter(p => p.status === 'pending_review').length}
+                    </h3>
+                  </div>
+                  <div className="bg-amber-50 p-3 rounded-xl text-amber-600">
+                    <Clock className="w-6 h-6" />
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Automatic Fee Tiers</p>
+                    <h3 className="text-2xl font-black text-slate-800 mt-1">4</h3>
+                  </div>
+                  <div className="bg-blue-50 p-3 rounded-xl text-blue-600">
+                    <DollarSign className="w-6 h-6" />
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                  <div>
+                    <p className="text-xs uppercase font-bold text-slate-400 tracking-wider">Total Queue Items</p>
+                    <h3 className="text-2xl font-black text-slate-800 mt-1">
+                      {products.length}
+                    </h3>
+                  </div>
+                  <div className="bg-emerald-50 p-3 rounded-xl text-emerald-600">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                </div>
+              </div>
+            </div>
             {/* Filter Controls Bar */}
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-6 flex flex-col md:flex-row gap-4 justify-between items-center">
               <div className="relative w-full md:w-96">
@@ -638,6 +751,7 @@ export default function AdminPage({ onLogout }) {
                               className="w-full h-full object-cover cursor-pointer transition group-hover:scale-105"
                               onClick={() => {
                                 setSelectedProduct(product);
+                                setIsTestProduct(Boolean(product.isTestProduct));
                                 setActiveImageIndex(0);
                                 setReviewAction('approve');
                                 setAdminNotes('');
@@ -646,6 +760,7 @@ export default function AdminPage({ onLogout }) {
                             <button
                               onClick={() => {
                                 setSelectedProduct(product);
+                                setIsTestProduct(Boolean(product.isTestProduct));
                                 setActiveImageIndex(0);
                                 setReviewAction('approve');
                                 setAdminNotes('');
@@ -682,9 +797,16 @@ export default function AdminPage({ onLogout }) {
                           </span>
                         </div>
 
-                        <h4 className="font-bold text-slate-800 text-base line-clamp-1 mb-1">
-                          {product.title}
-                        </h4>
+                        <div className="flex items-center gap-2 mb-1 min-w-0">
+                          <h4 className="font-bold text-slate-800 text-base line-clamp-1 min-w-0">
+                            {product.title}
+                          </h4>
+                          {product.isTestProduct && (
+                            <span className="shrink-0 text-[9px] font-extrabold tracking-wide px-2 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                              TEST PRODUCT
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500 whitespace-pre-wrap break-words [overflow-wrap:anywhere] mb-4">
                           {product.description || 'No description provided.'}
                         </p>
@@ -711,6 +833,7 @@ export default function AdminPage({ onLogout }) {
                       <button
                         onClick={() => {
                           setSelectedProduct(product);
+                          setIsTestProduct(Boolean(product.isTestProduct));
                           setActiveImageIndex(0);
                           setReviewAction('approve');
                           setAdminNotes('');
@@ -838,11 +961,18 @@ export default function AdminPage({ onLogout }) {
             {/* Modal Title Header */}
             <div className="bg-blue-900 text-white p-5 flex justify-between items-center">
               <div>
-                <h3 className="font-extrabold text-base">Review Product Listing</h3>
+                <div className="flex items-center flex-wrap gap-2">
+                  <h3 className="font-extrabold text-base">Review Product Listing</h3>
+                  {isTestProduct && (
+                    <span className="text-[9px] font-extrabold tracking-wide px-2 py-1 rounded-full bg-amber-300 text-amber-950">
+                      TEST PRODUCT
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-blue-200">ID: {selectedProduct.id}</p>
               </div>
               <button
-                onClick={() => setSelectedProduct(null)}
+                onClick={() => { setSelectedProduct(null); setIsTestProduct(false); }}
                 className="text-blue-200 hover:text-white font-bold text-sm"
               >
                 ✕
@@ -914,6 +1044,35 @@ export default function AdminPage({ onLogout }) {
                 </div>
               </div>
 
+              {/* Admin-controlled test product designation */}
+              <div className={`rounded-2xl border p-4 transition ${
+                isTestProduct ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'
+              }`}>
+                <label className="flex items-center justify-between gap-4 cursor-pointer">
+                  <div>
+                    <span className="block text-sm font-bold text-slate-800">Test Product</span>
+                    <span className="block text-xs text-slate-500 mt-1">
+                      Exclude this listing from platform product analytics.
+                    </span>
+                  </div>
+                  <span className="relative shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={isTestProduct}
+                      onChange={(e) => setIsTestProduct(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <span className="block w-11 h-6 rounded-full bg-slate-300 peer-checked:bg-amber-500 transition-colors" />
+                    <span className="absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
+                  </span>
+                </label>
+                {isTestProduct && (
+                  <p className="mt-3 text-[11px] font-semibold text-amber-800">
+                    TEST PRODUCT - Normal listing approval, payment, and transaction rules still apply.
+                  </p>
+                )}
+              </div>
+
               {/* Admin approval now triggers the automatic fee assignment. */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-600 block">Review Decision</label>
@@ -958,7 +1117,7 @@ export default function AdminPage({ onLogout }) {
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end space-x-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setSelectedProduct(null)}
+                onClick={() => { setSelectedProduct(null); setIsTestProduct(false); }}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-200/60 transition"
               >
                 Cancel
