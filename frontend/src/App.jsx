@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { apiUrl } from "./api.js";
 import LoginPage from "./LoginPage.jsx";
 import RegisterPage from "./RegisterPage.jsx";
 import HomePage from "./HomePage.jsx";
@@ -16,10 +17,16 @@ const getInitialRoute = () => {
 
 export default function App() {
   const [route, setRoute] = useState(getInitialRoute);
+  const [adminAccess, setAdminAccess] = useState(() =>
+    getInitialRoute() === "#/admin" ? "checking" : "not-admin"
+  );
 
   useEffect(() => {
-    const onChange = () => {
+    let adminCheckId = 0;
+
+    const onChange = async () => {
       const currentHash = window.location.hash || "#/home";
+      const checkId = ++adminCheckId;
 
       // The app root now opens the public marketplace.
       if (currentHash === "#/") {
@@ -41,15 +48,70 @@ export default function App() {
         protectedRoutes.includes(currentHash) ||
         currentHash.startsWith("#/messages");
 
-      const hasToken =
-        !!localStorage.getItem("token") ||
-        !!sessionStorage.getItem("token");
+      const token =
+        localStorage.getItem("token") ||
+        sessionStorage.getItem("token");
 
-      if (isProtectedRoute && !hasToken) {
+      if (isProtectedRoute && !token) {
+        setAdminAccess("not-admin");
         window.location.hash = "#/login";
         return;
       }
 
+      if (currentHash === "#/admin") {
+        // Never render the admin page before the server verifies access.
+        setRoute(currentHash);
+        setAdminAccess("checking");
+        window.scrollTo(0, 0);
+
+        try {
+          const response = await fetch(apiUrl("/api/profile/me"), {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Cache-Control": "no-cache",
+            },
+            cache: "no-store",
+          });
+
+          if (checkId !== adminCheckId) return;
+
+          if (response.status === 401) {
+            setAdminAccess("not-admin");
+            window.location.hash = "#/login";
+            return;
+          }
+
+          if (!response.ok) {
+            setAdminAccess("not-admin");
+            window.location.hash = "#/home";
+            return;
+          }
+
+          const data = await response.json();
+          const isApprovedAdmin =
+            data.user?.role === "admin" &&
+            data.user?.isApproved === true;
+
+          if (!isApprovedAdmin) {
+            setAdminAccess("not-admin");
+            window.location.hash = "#/home";
+            return;
+          }
+
+          setAdminAccess("allowed");
+        } catch (error) {
+          if (checkId !== adminCheckId) return;
+
+          console.error("Could not verify administrator access:", error);
+          setAdminAccess("not-admin");
+          window.location.hash = "#/home";
+        }
+
+        return;
+      }
+
+      setAdminAccess("not-admin");
       setRoute(currentHash);
       window.scrollTo(0, 0);
     };
@@ -57,7 +119,10 @@ export default function App() {
     window.addEventListener("hashchange", onChange);
     onChange();
 
-    return () => window.removeEventListener("hashchange", onChange);
+    return () => {
+      adminCheckId++;
+      window.removeEventListener("hashchange", onChange);
+    };
   }, []);
 
   if (route === "#/login") {
@@ -87,7 +152,22 @@ export default function App() {
   if (route.startsWith("#/messages")) return <MessagesPage />;
   if (route === "#/profile") return <ProfilePage />;
   if (route === "#/notifications") return <NotificationsPage />;
-  if (route === "#/admin") return <AdminPage />;
+
+  if (route === "#/admin") {
+    if (adminAccess === "checking") {
+      return (
+        <div className="min-h-screen flex items-center justify-center">
+          <p>Verifying administrator access...</p>
+        </div>
+      );
+    }
+
+    if (adminAccess === "allowed") {
+      return <AdminPage />;
+    }
+
+    return <HomePage />;
+  }
 
   // Unknown routes return visitors to the public marketplace.
   return <HomePage />;
