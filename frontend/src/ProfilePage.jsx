@@ -39,9 +39,9 @@ const formatTransaction = (transaction, userId) => {
   };
 };
 
-export default function ProfilePage() {
+export default function ProfilePage({ initialTab = 'overview' } = {}) {
   const [p, setP] = useState(null);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(initialTab);
   const [listings, setListings] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [savedProducts, setSavedProducts] = useState([]);
