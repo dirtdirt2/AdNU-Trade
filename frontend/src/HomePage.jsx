@@ -1,6 +1,6 @@
 import { apiUrl, API_BASE_URL } from "./api.js";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, SlidersHorizontal, ClipboardList, MessageCircle, User, Package } from "lucide-react";
+import { Plus, SlidersHorizontal, ClipboardList, MessageCircle, User, Package, Info } from "lucide-react";
 import { NAVY_LIGHT } from "./ui.jsx";
 import { Navbar, Sidebar, BottomNav, CategoryFilter, FilterPanel, ProductGrid, LoadingSkeleton, EmptyState } from "./market/components.jsx";
 import { ProductDetails, MessageSeller, SellModal, Modal } from "./market/Details.jsx";
@@ -18,6 +18,7 @@ const TITLES = {
   messages: ["Messages", "Your conversations with buyers and sellers."],
   profile: ["Profile", "Your account details."],
   admin: ["Admin Portal", "Review pending listings and automatic listing-fee assignments."],
+  about: ["About AdNU Trade", "Learn more about this independent student-developed project."],
 };
 const DEFAULT_FILTERS = { price: "any", condition: "Any", sort: "newest" };
 
@@ -58,7 +59,7 @@ const getCurrentUserId = () => {
 export default function HomePage() {
   const [view, setView] = useState(() => {
     const hash = window.location.hash.replace(/^#\/?/, "");
-    return ["home", "listings", "transactions", "transaction", "messages", "profile", "admin"].includes(hash) ? hash : "home";
+    return ["home", "listings", "transactions", "transaction", "messages", "profile", "admin", "about"].includes(hash) ? hash : "home";
   });
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
@@ -78,6 +79,27 @@ export default function HomePage() {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [guestPrompt, setGuestPrompt] = useState("");
   const [currentUserId, setCurrentUserId] = useState(getCurrentUserId);
+  const [showWelcome, setShowWelcome] = useState(false);
+
+  useEffect(() => {
+    try {
+      setShowWelcome(
+        localStorage.getItem("adnu_trade_welcome_disclaimer_dismissed_v1") !== "dismissed"
+      );
+    } catch (error) {
+      console.warn("Unable to read welcome-dialogue preference:", error);
+    }
+  }, []);
+
+  const dismissWelcome = () => {
+    try {
+      localStorage.setItem("adnu_trade_welcome_disclaimer_dismissed_v1", "dismissed");
+    } catch (error) {
+      console.warn("Unable to save welcome-dialogue preference:", error);
+    }
+
+    setShowWelcome(false);
+  };
 
   useEffect(() => {
     const refreshAuth = () => {
@@ -131,7 +153,7 @@ export default function HomePage() {
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.replace(/^#\/?/, "");
-      if (["home", "listings", "transactions", "transaction", "messages", "profile", "admin"].includes(hash)) {
+      if (["home", "listings", "transactions", "transaction", "messages", "profile", "admin", "about"].includes(hash)) {
         setView(hash);
       }
     };
@@ -268,7 +290,7 @@ export default function HomePage() {
 
   // Update URL hash when navigating tabs
   const go = (v) => {
-    if (v !== "home" && !requireAuth("access your account")) return;
+    if (!["home", "about"].includes(v) && !requireAuth("access your account")) return;
 
     window.location.hash = `#/${v}`;
     setShowFilter(false);
@@ -447,6 +469,60 @@ export default function HomePage() {
               <div className="mt-8">
                 {view === "admin" ? (
                   <AdminPage />
+                ) : view === "about" ? (
+                  <div className="mt-8 space-y-5">
+                    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-900">
+                        <Info size={25} />
+                      </div>
+
+                      <h2 className="text-xl font-semibold text-slate-900">
+                        A marketplace built as a student project.
+                      </h2>
+
+                      <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">
+                        AdNU Trade is an online marketplace developed as part of ITMC233 academic coursework.
+                        It provides a platform where members of the Ateneo de Naga University community can
+                        discover items, connect with other users, and arrange transactions.
+                      </p>
+                    </section>
+
+                    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                      <h2 className="text-lg font-semibold text-slate-900">
+                        An independent academic project
+                      </h2>
+
+                      <p className="mt-3 text-sm leading-7 text-slate-600">
+                        AdNU Trade is independently developed and operated by its student project team.
+                        It is an academic project and is not an official university platform or service.
+                      </p>
+
+                      <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                        <p className="text-sm font-semibold text-amber-900">
+                          University affiliation disclaimer
+                        </p>
+                        <p className="mt-2 text-sm leading-6 text-amber-800">
+                          AdNU Trade is not owned, operated, administered, sponsored, endorsed, or
+                          affiliated with Ateneo de Naga University. The University's name is used
+                          only to describe the intended community.
+                        </p>
+                      </div>
+                    </section>
+
+                    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                      <h2 className="text-lg font-semibold text-slate-900">
+                        What you can do here
+                      </h2>
+
+                      <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600">
+                        <li>• Discover items listed by other users.</li>
+                        <li>• List items you want to sell.</li>
+                        <li>• Save products and manage your listings.</li>
+                        <li>• Communicate with buyers and sellers.</li>
+                        <li>• Arrange transactions with other users.</li>
+                      </ul>
+                    </section>
+                  </div>
                 ) : (
                   <EmptyState icon={User} title="Profile coming soon" text="Your student profile page is the next screen to build." action="Back to Home" onAction={() => go("home")} />
                 )}
@@ -456,6 +532,37 @@ export default function HomePage() {
         </main>
       </div>
       <BottomNav view={view} onNav={go} />
+
+      {showWelcome && (
+        <Modal onClose={dismissWelcome}>
+          <div className="p-6 sm:p-7">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-900">
+              <Info size={24} />
+            </div>
+
+            <h2 className="text-xl font-semibold text-slate-900">
+              Welcome to AdNU Trade!
+            </h2>
+
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              AdNU Trade is an independent student-developed academic project created for ITMC233.
+            </p>
+
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              It is not owned, operated, administered, sponsored, endorsed, or affiliated with
+              Ateneo de Naga University. The University's name is used only to describe the
+              community this project is intended to serve.
+            </p>
+
+            <button
+              onClick={dismissWelcome}
+              className="mt-6 h-11 w-full rounded-xl bg-blue-900 font-semibold text-white transition hover:bg-blue-800"
+            >
+              Got it
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {selected && !chat && (
         <ProductDetails
