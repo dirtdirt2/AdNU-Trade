@@ -1,8 +1,7 @@
 import { apiUrl } from "../api.js";
 import { useEffect, useState } from "react";
 import {
-  Search, MessageCircle, Bell, ChevronDown, Heart, Home, Store, ClipboardList, Bookmark, User,
-  SlidersHorizontal, GraduationCap, Cpu, BookOpen, Shirt, Pencil, Package, PackageSearch, MapPin, LogOut, X, RotateCcw,
+  Search, MessageCircle, Bell, ChevronDown, Heart, Home, Store, ClipboardList, Bookmark, User, Info, SlidersHorizontal, GraduationCap, Cpu, BookOpen, Shirt, Pencil, Package, PackageSearch, MapPin, LogOut, X, RotateCcw,
   Trash2, CheckCircle2, LayoutDashboard
 } from "lucide-react";
 import { NAVY, NAVY_LIGHT } from "../ui.jsx";
@@ -16,7 +15,7 @@ export const NAV = [
   { id: "transactions", label: "Transactions", icon: Package },
   { id: "messages", label: "Messages", icon: MessageCircle },
   { id: "saved", label: "Saved", icon: Bookmark },
-  { id: "profile", label: "Profile", icon: User },
+  { id: "about", label: "About", icon: Info },
 ];
 
 const CAT_ICON = { Electronics: Cpu, Books: BookOpen, Clothes: Shirt, "School Supplies": Pencil, Others: Package };
@@ -275,7 +274,7 @@ export function Sidebar({ view, onNav }) {
 
   const visibleNav = isAuthenticated
     ? NAV
-    : NAV.filter(({ id }) => id === "home");
+    : NAV.filter(({ id }) => id === "home" || id === "about");
 
   return (
     <aside className="sticky top-20 hidden h-[calc(100vh-5rem)] w-60 shrink-0 flex-col border-r border-slate-200/70 bg-white/60 p-4 lg:flex">
@@ -293,9 +292,9 @@ export function Sidebar({ view, onNav }) {
       </nav>
       <div className="mt-auto rounded-2xl border border-slate-200 bg-white p-3.5">
         <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium" style={soft}>
-          <GraduationCap size={13} /> AdNU Students
+          <GraduationCap size={13} /> ITMC233 Project
         </span>
-        <p className="mt-2 text-xs leading-relaxed text-slate-400">Ateneo de Naga University Student Marketplace</p>
+        <p className="mt-2 text-xs leading-relaxed text-slate-400">An independent, student-developed academic project.</p>
       </div>
     </aside>
   );
@@ -307,12 +306,12 @@ export function BottomNav({ view, onNav }) {
 
   const visibleNav = isAuthenticated
     ? NAV
-    : NAV.filter(({ id }) => id === "home");
+    : NAV.filter(({ id }) => id === "home" || id === "about");
 
   return (
     <nav
       className={`fixed inset-x-0 bottom-0 z-30 grid ${
-        isAuthenticated ? "grid-cols-6" : "grid-cols-1"
+        isAuthenticated ? "grid-cols-6" : "grid-cols-2"
       } border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden`}
       aria-label="Main"
     >
