@@ -1,6 +1,6 @@
 import { apiUrl, API_BASE_URL } from "../api.js";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { X, Star, MessageCircle, HandCoins, ArrowLeft, Send, GraduationCap, ShoppingBag } from "lucide-react";
+import { X, Star, MessageCircle, HandCoins, ArrowLeft, Send, GraduationCap, ShoppingBag, ShoppingCart } from "lucide-react";
 import { NAVY, NAVY_LIGHT } from "../ui.jsx";
 import { CatIcon } from "./components.jsx";
 import { CATEGORIES, CONDITIONS, peso, postedOn } from "./data.js";
@@ -39,7 +39,7 @@ const Info = ({ label, value }) => (
   <div className="rounded-xl bg-slate-50 px-3.5 py-2.5"><p className="text-xs text-slate-400">{label}</p><p className="text-sm font-medium text-slate-800">{value}</p></div>
 );
 
-export function ProductDetails({ item: initialItem, onMessage, onBuy, onClose }) {
+export function ProductDetails({ item: initialItem, onMessage, onBuy, onClose, fav = false, onFav }) {
   const [item, setItem] = useState(initialItem);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const images = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : []);
@@ -176,16 +176,23 @@ export function ProductDetails({ item: initialItem, onMessage, onBuy, onClose })
             </div>
           )}
 
-          <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+          <div className="sticky bottom-0 z-10 mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 bg-white/95 py-3 backdrop-blur">
             {isMyProduct ? (
-              <div className="sm:col-span-2 rounded-xl bg-slate-100 p-3.5 text-center text-sm font-medium text-slate-600">
+              <div className="col-span-2 rounded-xl bg-slate-100 p-3.5 text-center text-sm font-medium text-slate-600">
                 This is your listing. You cannot message or buy your own item.
               </div>
             ) : (
               <>
-                <button onClick={handleBuyClick} style={{ background: NAVY_LIGHT }} className={`${primary} sm:col-span-2`}><ShoppingBag size={18} /> Buy Now</button>
-                <button onClick={() => onMessage(item, "msg")} className={`${outline} sm:col-span-2`}><MessageCircle size={18} /> Message Seller</button>
-                <button onClick={() => onMessage(item, "offer")} className={`${outline} sm:col-span-2`}><HandCoins size={18} /> Make an Offer</button>
+                <button onClick={handleBuyClick} style={{ background: NAVY_LIGHT }} className={`${primary} w-full px-3`}><ShoppingBag size={17} /> Buy Now</button>
+                <button
+                  onClick={() => onFav?.()}
+                  className={`${btn} w-full border ${fav ? "border-blue-200 bg-blue-50 text-blue-900" : "border-slate-200 bg-white text-slate-700 hover:border-blue-200 hover:text-blue-900"} px-3`}
+                  aria-label={fav ? "Remove from Cart" : "Add to Cart"}
+                >
+                  <ShoppingCart size={17} /> {fav ? "In Cart" : "Add to Cart"}
+                </button>
+                <button onClick={() => onMessage(item, "msg")} className={`${outline} w-full px-3`}><MessageCircle size={17} /> Message Seller</button>
+                <button onClick={() => onMessage(item, "offer")} className={`${outline} w-full px-3`}><HandCoins size={17} /> Make an Offer</button>
               </>
             )}
           </div>

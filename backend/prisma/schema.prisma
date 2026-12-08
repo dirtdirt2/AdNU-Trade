@@ -10,6 +10,7 @@ datasource db {
 model User {
   id             String    @id @default(uuid())
   email          String    @unique
+  username       String    @unique
   password       String?
   fullName       String    @map("full_name")
   role           String    @default("student") // student, teacher, staff, admin

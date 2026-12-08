@@ -55,6 +55,7 @@ export function ProfileHeader({ p, onEdit, onSettings }) {
         <div className="shrink-0"><Photo p={p} size={96} /></div>
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{p.fullName || 'AdNU Account'}</h1>
+          {p.username && <p className="text-sm font-medium text-blue-800">@{p.username}</p>}
           <p className="text-sm text-slate-500">{roleLabel(p.role)}</p>
           <p className="mt-0.5 break-all text-sm text-slate-500">{p.email || 'No email on record'}</p>
           <p className="text-sm text-slate-500">Ateneo de Naga University</p>
@@ -85,6 +86,7 @@ export function StatCards({ stats, onGo }) {
 export function StudentInformation({ p }) {
   const items = [
     ['Full Name', p.fullName || 'Not available'],
+    ['Username', p.username ? `@${p.username}` : 'Not available'],
     ['AdNU Email', p.email || 'Not available'],
     ['Account Type', roleLabel(p.role)],
     ['Member Since', p.createdAt ? longDate(p.createdAt) : 'Not available'],
@@ -98,7 +100,7 @@ export function StudentInformation({ p }) {
   );
 }
 
-export const TABS = [['overview', 'Overview'], ['listings', 'My Listings'], ['purchases', 'Purchases'], ['sales', 'Sales'], ['saved', 'Saved Items'], ['settings', 'Settings']];
+export const TABS = [['overview', 'Overview'], ['listings', 'My Listings'], ['purchases', 'Purchases'], ['sales', 'Sales'], ['saved', 'Cart'], ['settings', 'Settings']];
 export function ProfileTabs({ tab, setTab }) {
   return (
     <nav className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-2" role="tablist" aria-label="Profile sections">

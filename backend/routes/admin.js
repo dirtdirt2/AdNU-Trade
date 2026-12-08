@@ -209,7 +209,7 @@ router.get('/pending-admins', async (req, res) => {
   try {
     const pendingAdmins = await prisma.user.findMany({
       where: { role: 'admin', isApproved: false, isVerified: true },
-      select: { id: true, fullName: true, email: true, createdAt: true },
+      select: { id: true, username: true, fullName: true, email: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     });
     res.json(pendingAdmins);
@@ -231,7 +231,7 @@ router.post('/approve-admin/:id', async (req, res) => {
     const updatedUser = await prisma.user.update({
       where: { id: user.id },
       data: { isApproved: true },
-      select: { id: true, fullName: true, email: true, role: true, isApproved: true },
+      select: { id: true, username: true, fullName: true, email: true, role: true, isApproved: true },
     });
     res.json({ message: 'Administrator account successfully approved.', user: updatedUser });
   } catch (error) {
@@ -246,7 +246,7 @@ router.get('/products/pending', async (req, res) => {
     const pendingProducts = await prisma.product.findMany({
       where: { status: 'pending_review' },
       include: {
-        seller: { select: { id: true, fullName: true, email: true, role: true } },
+        seller: { select: { id: true, username: true, fullName: true, email: true, role: true } },
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -444,7 +444,7 @@ router.get('/listing-payments/pending', async (req, res) => {
       where: { status: 'submitted' },
       include: {
         product: { select: { id: true, title: true, category: true, price: true, listingFeeTier: true, approvedPrice: true } },
-        seller: { select: { id: true, fullName: true, email: true } },
+        seller: { select: { id: true, username: true, fullName: true, email: true } },
         listingFee: { select: { id: true, proposedFee: true, proposedBy: true } },
       },
       orderBy: { createdAt: 'asc' },
