@@ -196,12 +196,12 @@ export default function App() {
   if (
     route === "#/home" ||
     route === "#/listings" ||
-    route === "#/saved" ||
     route === "#/transactions"
   ) {
     return <HomePage />;
   }
 
+  if (route === "#/saved") return <ProfilePage initialTab="saved" />;
   if (route === "#/transaction") return <TransactionPage />;
   if (route.startsWith("#/messages")) return <MessagesPage />;
   if (route === "#/profile") return <ProfilePage />;
