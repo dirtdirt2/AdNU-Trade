@@ -137,6 +137,11 @@ router.post(
               },
             });
 
+            await tx.user.update({
+              where: { id: sellerId },
+              data: { totalListingsCreated: { increment: 1 } },
+            });
+
             await notifyAdmins(tx, {
               type: 'listing_created',
               title: 'New listing awaiting review',

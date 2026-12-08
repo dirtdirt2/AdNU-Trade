@@ -16,6 +16,7 @@ const publicUserSelect = {
   isVerified: true,
   isApproved: true,
   createdAt: true,
+  totalListingsCreated: true,
 };
 
 const issueToken = (user) => jwt.sign(

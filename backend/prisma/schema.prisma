@@ -24,6 +24,7 @@ model User {
   resetExpiresAt DateTime? @map("reset_expires_at")
 
   createdAt      DateTime  @default(now()) @map("created_at")
+  totalListingsCreated Int @default(0) @map("total_listings_created")
 
   // Legal document acceptance records
   termsVersion                String?   @map("terms_version") @db.VarChar(32)
