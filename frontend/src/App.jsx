@@ -125,6 +125,60 @@ export default function App() {
     };
   }, []);
 
+  // Record anonymous daily visitors. The backend excludes administrator accounts.
+  useEffect(() => {
+    const recordVisit = async () => {
+      try {
+        const storageKey = "adnu_trade_visitor_id";
+        let visitorId = localStorage.getItem(storageKey);
+
+        if (!visitorId) {
+          visitorId = window.crypto?.randomUUID?.();
+
+          if (!visitorId) return;
+
+          localStorage.setItem(storageKey, visitorId);
+        }
+
+        const token =
+          localStorage.getItem("token") ||
+          sessionStorage.getItem("token");
+
+        const headers = {
+          "Content-Type": "application/json",
+        };
+
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+
+        await fetch(apiUrl("/api/visitors"), {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ visitorId }),
+          keepalive: true,
+        });
+      } catch {
+        // Visitor analytics must never interrupt normal app usage.
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        recordVisit();
+      }
+    };
+
+    recordVisit();
+
+    window.addEventListener("focus", recordVisit);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      window.removeEventListener("focus", recordVisit);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
   if (route === "#/login") {
     return <LoginPage />;
   }

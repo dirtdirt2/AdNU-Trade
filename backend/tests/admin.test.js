@@ -47,7 +47,20 @@ describe('Admin Endpoints', () => {
       soldItems: expect.any(Number),
       totalListedItems: expect.any(Number),
       activeListings: expect.any(Number),
+      todayVisitors: expect.any(Number),
+      visitorHistory: expect.any(Array),
     });
+
+    expect(res.body.visitorHistory).toHaveLength(30);
+
+    expect(res.body.visitorHistory).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          visitors: expect.any(Number),
+        }),
+      ])
+    );
   });
 
   it('should reject a non-boolean test product designation', async () => {
