@@ -1,7 +1,7 @@
 import { apiUrl } from "../api.js";
 import { useEffect, useState } from "react";
 import {
-  Search, MessageCircle, Bell, ChevronDown, Heart, Home, Store, ClipboardList, Bookmark, User, Info, SlidersHorizontal, GraduationCap, Cpu, BookOpen, Shirt, Pencil, Package, PackageSearch, MapPin, LogOut, X, RotateCcw,
+  Search, MessageCircle, Bell, ChevronDown, Heart, Home, Store, ClipboardList, ShoppingCart, User, Info, SlidersHorizontal, GraduationCap, Cpu, BookOpen, Shirt, Pencil, Package, PackageSearch, MapPin, LogOut, X, RotateCcw,
   Trash2, CheckCircle2, LayoutDashboard
 } from "lucide-react";
 import { NAVY, NAVY_LIGHT } from "../ui.jsx";
@@ -14,7 +14,7 @@ export const NAV = [
   { id: "listings", label: "My Listings", icon: ClipboardList },
   { id: "transactions", label: "Transactions", icon: Package },
   { id: "messages", label: "Messages", icon: MessageCircle },
-  { id: "saved", label: "Saved", icon: Bookmark },
+  { id: "saved", label: "Cart", icon: ShoppingCart },
   { id: "about", label: "About", icon: Info },
 ];
 
@@ -501,9 +501,12 @@ export function ProductGrid({ items, favs, onFav, onOpen, onDelete, onPayListing
                       e.stopPropagation();
                       onFav(item.id);
                     }}
-                    className={`text-xs font-medium ${isFav ? "text-rose-500" : "text-slate-400"} hover:text-rose-500`}
+                    aria-label={isFav ? "Remove from Cart" : "Add to Cart"}
+                    title={isFav ? "Remove from Cart" : "Add to Cart"}
+                    className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${isFav ? "bg-blue-50 text-blue-900 hover:bg-blue-100" : "text-slate-500 hover:bg-blue-50 hover:text-blue-900"}`}
                   >
-                    {isFav ? "Saved" : "Save"}
+                    <ShoppingCart size={15} />
+                    {isFav ? "In Cart" : "Add to Cart"}
                   </button>
                 )}
               </div>

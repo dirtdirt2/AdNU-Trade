@@ -137,14 +137,14 @@ export default function HomePage() {
     })
       .then(async (response) => {
         const data = await response.json().catch(() => []);
-        if (!response.ok) throw new Error(data.error || 'Could not load saved items.');
+        if (!response.ok) throw new Error(data.error || 'Could not load your cart.');
         if (active && Array.isArray(data)) {
           const next = new Set(data.map((product) => product.id));
           setFavs(next);
           store.favs = next;
         }
       })
-      .catch((error) => console.error('Failed to load saved items:', error));
+      .catch((error) => console.error('Failed to load cart:', error));
 
     return () => { active = false; };
   }, []);
@@ -229,7 +229,7 @@ export default function HomePage() {
   }, [view, category]);
 
   const toggleFav = async (id) => {
-    if (!requireAuth("save items to your account")) return;
+    if (!requireAuth("add items to your cart")) return;
 
     const wasSaved = favs.has(id);
     const previous = favs;
@@ -245,7 +245,7 @@ export default function HomePage() {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Could not update saved items.');
+      if (!response.ok) throw new Error(data.error || 'Could not update your cart.');
     } catch (error) {
       setFavs(previous);
       store.favs = previous;

@@ -48,7 +48,7 @@ router.post('/register', async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-
+    const username = normalizedEmail.split('@')[0];
     // Validate AdNU email domain
     if (!/^[^\s@]+@adnu\.edu\.ph$/.test(normalizedEmail)) {
       return res.status(400).json({ error: 'Only @adnu.edu.ph emails are allowed.' });
@@ -84,6 +84,7 @@ router.post('/register', async (req, res) => {
     await prisma.user.upsert({
       where: { email: normalizedEmail },
       update: {
+        username,
         fullName,
         password: hashedPassword,
         role: userRole,
@@ -100,6 +101,7 @@ router.post('/register', async (req, res) => {
       },
       create: {
         email: normalizedEmail,
+        username,
         fullName,
         password: hashedPassword,
         role: userRole,
@@ -273,7 +275,7 @@ router.post('/login', async (req, res) => {
 
     // 4. Generate JWT token
     const token = jwt.sign(
-      { userId: user.id, email: user.email, role: user.role, fullName: user.fullName, isVerified: true, isApproved: user.isApproved === true },
+      { userId: user.id, email: user.email, username: user.username, role: user.role, fullName: user.fullName, isVerified: true, isApproved: user.isApproved === true },
       process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -285,6 +287,7 @@ router.post('/login', async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
+        username: user.username,
         fullName: user.fullName,
         role: user.role,
         isApproved: user.isApproved
@@ -360,6 +363,7 @@ if (googleOAuthConfigured) {
         {
           userId: req.user.id,
           email: req.user.email,
+          username: req.user.username,
           role: req.user.role,
           fullName: req.user.fullName,
           isVerified: req.user.isVerified === true,
@@ -375,6 +379,7 @@ if (googleOAuthConfigured) {
         user: {
           id: req.user.id,
           email: req.user.email,
+          username: req.user.username,
           fullName: req.user.fullName,
           role: req.user.role,
         },

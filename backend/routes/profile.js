@@ -10,17 +10,20 @@ const prisma = new PrismaClient();
 const publicUserSelect = {
   id: true,
   email: true,
+  username: true,
   fullName: true,
   role: true,
   isVerified: true,
   isApproved: true,
   createdAt: true,
+  totalListingsCreated: true,
 };
 
 const issueToken = (user) => jwt.sign(
   {
     userId: user.id,
     email: user.email,
+    username: user.username,
     role: user.role,
     fullName: user.fullName,
     isVerified: user.isVerified === true,
@@ -107,7 +110,7 @@ router.get('/favorites', verifyToken, async (req, res) => {
       where: { userId: req.user.userId },
       include: {
         product: {
-          include: { seller: { select: { id: true, fullName: true, role: true } } },
+          include: { seller: { select: { id: true, username: true, fullName: true, role: true } } },
         },
       },
       orderBy: { createdAt: 'desc' },

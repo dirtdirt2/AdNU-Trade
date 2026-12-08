@@ -240,6 +240,7 @@ function PartyCard({ title, p, children }) {
     "AdNU Student";
 
   const initial = resolvedName !== "AdNU Student" ? resolvedName.charAt(0).toUpperCase() : "A";
+  const resolvedUsername = p?.username || p?.user?.username || "";
 
   return (
     <Card title={title}>
@@ -247,7 +248,12 @@ function PartyCard({ title, p, children }) {
         <span className="flex h-11 w-11 items-center justify-center rounded-full text-base font-semibold" style={{ color: NAVY_LIGHT, background: "#2b47a314" }}>
           {initial}
         </span>
-        <p className="font-medium text-slate-900">{resolvedName}</p>
+        <div className="min-w-0">
+          <p className="font-medium text-slate-900">{resolvedName}</p>
+          {resolvedUsername && (
+            <p className="text-xs text-slate-500">@{resolvedUsername}</p>
+          )}
+        </div>
       </div>
       {children}
     </Card>
@@ -267,33 +273,66 @@ export const SellerInfo = ({ p, onMessage, isSeller }) => (
 /* ---------- Campus Meetup Details ---------- */
 const MEETUP_LOCS = ["4 Pillars", "Alingal Building", "Arrupe Building", "Bonoan Building", "Burns Building", "Church", "Coco Cafe", "Covered Court", "Gymnasium", "James O’Brien Library", "Main Gate", "Phelan Building", "Xavier Hall"];
 
+function getManilaDateTime(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+
+  return {
+    date: values.year + "-" + values.month + "-" + values.day,
+    minutes: Number(values.hour) * 60 + Number(values.minute),
+  };
+}
+
 export function MeetupDetails({ m, onChange, locked, txId, isSeller, status }) {
   const [edit, setEdit] = useState(false);
   const [d, setD] = useState(m);
   const [loading, setLoading] = useState(false);
-  const when = new Date(`${m.date}T${m.time}`);
 
-  const now = new Date();
-  const today = now.toISOString().split("T")[0];
-  const currentHours = String(now.getHours()).padStart(2, '0');
-  const currentMinutes = String(now.getMinutes()).padStart(2, '0');
-  const currentTime = `${currentHours}:${currentMinutes}`;
-  const minTime = d.date === today ? currentTime : undefined;
+  const manilaNow = getManilaDateTime();
+  const today = manilaNow.date;
+  const currentMinutes = manilaNow.minutes;
+  const when = new Date(String(m.date) + "T" + String(m.time));
+  const canEdit = !locked && !isSeller && status !== "cancelled";
+
+  const minMinutes = d.date === today
+    ? Math.max(360, currentMinutes + 1)
+    : 360;
+  const minTime = String(Math.floor(minMinutes / 60)).padStart(2, "0") + ":" +
+    String(minMinutes % 60).padStart(2, "0");
+
+  const selectedMinutes = d.time
+    ? Number(d.time.slice(0, 2)) * 60 + Number(d.time.slice(3, 5))
+    : -1;
+
+  const validMeetupTime =
+    d.date >= today &&
+    selectedMinutes >= 360 &&
+    selectedMinutes <= 1260 &&
+    (d.date !== today || selectedMinutes > currentMinutes);
 
   const handleSellerResponse = async (action) => {
     if (!txId) return;
     setLoading(true);
     try {
-      const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-      const cleanTxId = String(txId).replace(/^#/, '').trim();
+      const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+      const cleanTxId = String(txId).replace(/^#/, "").trim();
 
-      const res = await fetch(`${apiBaseUrl}/api/transactions/${cleanTxId}/meetup-response`, {
-        method: 'POST',
+      const res = await fetch(apiBaseUrl + "/api/transactions/" + cleanTxId + "/meetup-response", {
+        method: "POST",
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify({ action })
+        body: JSON.stringify({ action }),
       });
 
       const data = await res.json();
@@ -303,8 +342,8 @@ export function MeetupDetails({ m, onChange, locked, txId, isSeller, status }) {
       if (data.transaction) {
         onChange({
           ...m,
-          meetupStatus: data.transaction.meetupStatus
-        }, action === 'agree' ? "Seller agreed to campus meetup terms" : "Seller requested changes");
+          meetupStatus: data.transaction.meetupStatus,
+        }, action === "agree" ? "Seller agreed to campus meetup terms" : "Seller requested changes");
       }
     } catch (err) {
       alert(err.message);
@@ -313,76 +352,95 @@ export function MeetupDetails({ m, onChange, locked, txId, isSeller, status }) {
     }
   };
 
+  const startEditing = () => {
+    setD(m);
+    setEdit(true);
+  };
+
   const lab = "block text-sm font-medium text-slate-700";
+
   return (
-    <Card title="Campus Meetup Details" className="lg:col-span-2"
-      action={!locked && !edit && !isSeller && status !== 'cancelled' && (
-        <button onClick={() => { setD(m); setEdit(true); }} className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium hover:bg-slate-50 ${ring}`} style={{ color: NAVY_LIGHT }}>
-          <Pencil size={14} /> Edit Meetup Details
-        </button>
-      )}>
+    <Card title="Campus Meetup Details" className="lg:col-span-2">
       <div className="flex items-center gap-3 rounded-xl border p-4 text-left transition duration-200"
         style={{ borderColor: NAVY_LIGHT, background: "#2b47a30a" }}>
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={soft}><Users size={19} /></span>
-        <span><span className="block text-sm font-semibold text-slate-900">Campus Meetup</span><span className="text-xs text-slate-500">Free, meet on Ateneo de Naga campus</span></span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={soft}>
+          <Users size={19} />
+        </span>
+        <span>
+          <span className="block text-sm font-semibold text-slate-900">Campus Meetup</span>
+          <span className="text-xs text-slate-500">Free, meet on Ateneo de Naga campus</span>
+        </span>
       </div>
 
       {edit ? (
         <div className="mt-5 grid gap-4 sm:grid-cols-3">
           <label className={lab}>Meetup Location
-            <select value={d.meetupLoc || ""} onChange={(e) => setD({ ...d, meetupLoc: e.target.value })} className={`${field} mt-1.5 font-normal`}>
+            <select value={d.meetupLoc || ""} onChange={(e) => setD({ ...d, meetupLoc: e.target.value })}
+              className={field + " mt-1.5 font-normal"}>
               <option value="" disabled>Select location...</option>
               {MEETUP_LOCS.map((l) => <option key={l} value={l}>{l}</option>)}
             </select>
           </label>
+
           <label className={lab}>Date
-            <input
-              type="date"
-              min={today}
-              value={d.date || ""}
+            <input type="date" min={today} value={d.date || ""}
               onChange={(e) => setD({ ...d, date: e.target.value })}
-              className={`${field} mt-1.5 font-normal`}
-            />
+              className={field + " mt-1.5 font-normal"} />
           </label>
+
           <label className={lab}>Time
-            <input
-              type="time"
-              min={minTime}
-              value={d.time || ""}
+            <input type="time" min={minTime} max="21:00" value={d.time || ""}
               onChange={(e) => setD({ ...d, time: e.target.value })}
-              className={`${field} mt-1.5 font-normal`}
-            />
+              className={field + " mt-1.5 font-normal"} />
+            <span className="mt-1 block text-xs font-normal text-slate-500">
+              Available meetup hours: 6:00 AM to 9:00 PM (Philippine time)
+            </span>
           </label>
+
           <div className="flex gap-2.5 sm:col-span-3 sm:max-w-sm">
             <button
-              disabled={!d.date || !d.time || !d.meetupLoc || loading}
+              disabled={!d.date || !d.time || !d.meetupLoc || !validMeetupTime || loading}
               onClick={async () => {
-                if (!txId || txId.includes('PENDING')) {
-                  onChange({ ...m, meetupLoc: d.meetupLoc, date: d.date, time: d.time }, "Campus meetup details updated");
+                if (!txId || txId.includes("PENDING")) {
+                  onChange({
+                    ...m,
+                    meetupLoc: d.meetupLoc,
+                    date: d.date,
+                    time: d.time,
+                  }, "Campus meetup details updated");
                   setEdit(false);
                   return;
                 }
 
                 setLoading(true);
                 try {
-                  const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-                  const res = await fetch(`${apiBaseUrl}/api/transactions/${txId}/meetup`, {
-                    method: 'PUT',
+                  const token = localStorage.getItem("token") || sessionStorage.getItem("token");
+                  const cleanTxId = String(txId).replace(/^#/, "").trim();
+
+                  const res = await fetch(apiBaseUrl + "/api/transactions/" + cleanTxId + "/meetup", {
+                    method: "PUT",
                     headers: {
-                      'Authorization': `Bearer ${token}`,
-                      'Content-Type': 'application/json'
+                      Authorization: "Bearer " + token,
+                      "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
-                      fulfillmentMethod: 'meetup',
+                      fulfillmentMethod: "meetup",
                       location: d.meetupLoc,
                       meetupDate: d.date,
-                      meetupTime: d.time
-                    })
+                      meetupTime: d.time,
+                    }),
                   });
+
                   const data = await res.json();
                   if (!res.ok) throw new Error(data.error || "Failed to update meetup details");
 
-                  onChange({ ...m, meetupLoc: d.meetupLoc, date: d.date, time: d.time, meetupStatus: 'pending_agreement' }, "Campus meetup details updated & submitted for seller review");
+                  onChange({
+                    ...m,
+                    meetupLoc: d.meetupLoc,
+                    date: d.date,
+                    time: d.time,
+                    meetupStatus: "pending_agreement",
+                  }, "Campus meetup details updated & submitted for seller review");
                   setEdit(false);
                 } catch (err) {
                   alert(err.message);
@@ -391,7 +449,7 @@ export function MeetupDetails({ m, onChange, locked, txId, isSeller, status }) {
                 }
               }}
               style={{ background: NAVY_LIGHT }}
-              className={`${primary} disabled:opacity-50 disabled:hover:translate-y-0`}
+              className={primary + " disabled:opacity-50 disabled:hover:translate-y-0"}
             >
               {loading ? "Saving..." : "Save Changes"}
             </button>
@@ -400,44 +458,51 @@ export function MeetupDetails({ m, onChange, locked, txId, isSeller, status }) {
         </div>
       ) : (
         <>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <Info label="Meetup Location" value={m.meetupLoc ? `${m.meetupLoc}, AdNU Main Campus` : "Not selected"} />
-            <Info label="Meetup Date" value={isNaN(when) ? "Not set" : when.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
-            <Info label="Meetup Time" value={isNaN(when) ? "Not set" : when.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} />
-          </div>
+          {canEdit ? (
+            <button type="button" onClick={startEditing}
+              aria-label="Edit campus meetup location, date, and time"
+              className={"mt-5 w-full rounded-xl text-left transition hover:bg-slate-50 " + ring}>
+              <div className="grid gap-3 p-1 sm:grid-cols-3">
+                <Info label="Meetup Location" value={m.meetupLoc ? m.meetupLoc + ", AdNU Main Campus" : "Not selected"} />
+                <Info label="Meetup Date" value={isNaN(when) ? "Not set" : when.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
+                <Info label="Meetup Time" value={isNaN(when) ? "Not set" : when.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} />
+              </div>
+              <span className="mt-2 flex items-center justify-end gap-1.5 px-1 text-xs font-medium" style={{ color: NAVY_LIGHT }}>
+                <Pencil size={13} /> Tap anywhere here to edit meetup details
+              </span>
+            </button>
+          ) : (
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <Info label="Meetup Location" value={m.meetupLoc ? m.meetupLoc + ", AdNU Main Campus" : "Not selected"} />
+              <Info label="Meetup Date" value={isNaN(when) ? "Not set" : when.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
+              <Info label="Meetup Time" value={isNaN(when) ? "Not set" : when.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} />
+            </div>
+          )}
 
-          {/* Agreement Status Indicator & Seller Controls */}
-          <div className="mt-4 flex flex-wrap items-center justify-between border-t border-slate-100 pt-3 text-xs gap-2">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
             <div className="flex items-center gap-2">
               <span className="text-slate-500">Agreement Status:</span>
-              <span className={`font-semibold px-2.5 py-1 rounded-full ${
-                status === 'cancelled' ? 'bg-slate-100 text-slate-500' :
-                m?.meetupStatus === 'agreed' ? 'bg-emerald-50 text-emerald-700' :
-                m?.meetupStatus === 'renegotiating' ? 'bg-amber-50 text-amber-700' :
-                'bg-slate-100 text-slate-600'
-              }`}>
-                {status === 'cancelled' ? 'Cancelled' :
-                 m?.meetupStatus === 'agreed' ? 'Agreed by Seller' :
-                 m?.meetupStatus === 'renegotiating' ? 'Renegotiation Requested' :
-                 'Pending Seller Approval'}
+              <span className={"rounded-full px-2.5 py-1 font-semibold " + (
+                status === "cancelled" ? "bg-slate-100 text-slate-500" :
+                m?.meetupStatus === "agreed" ? "bg-emerald-50 text-emerald-700" :
+                m?.meetupStatus === "renegotiating" ? "bg-amber-50 text-amber-700" :
+                "bg-slate-100 text-slate-600"
+              )}>
+                {status === "cancelled" ? "Cancelled" :
+                 m?.meetupStatus === "agreed" ? "Agreed by Seller" :
+                 m?.meetupStatus === "renegotiating" ? "Renegotiation Requested" :
+                 "Pending Seller Approval"}
               </span>
             </div>
 
-            {/* Render ONLY for the Seller when transaction is active and not yet agreed */}
-            {isSeller && status !== 'cancelled' && m?.meetupStatus !== 'agreed' && (
+            {isSeller && status !== "cancelled" && m?.meetupStatus !== "agreed" && (
               <div className="flex gap-2">
-                <button
-                  disabled={loading}
-                  onClick={() => handleSellerResponse('agree')}
-                  className="px-3 py-1.5 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 transition"
-                >
+                <button disabled={loading} onClick={() => handleSellerResponse("agree")}
+                  className="rounded-lg bg-emerald-600 px-3 py-1.5 font-medium text-white transition hover:bg-emerald-700">
                   Agree to Terms
                 </button>
-                <button
-                  disabled={loading}
-                  onClick={() => handleSellerResponse('renegotiate')}
-                  className="px-3 py-1.5 border border-slate-300 text-slate-700 font-medium rounded-lg hover:bg-slate-50 transition"
-                >
+                <button disabled={loading} onClick={() => handleSellerResponse("renegotiate")}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 transition hover:bg-slate-50">
                   Request Changes
                 </button>
               </div>

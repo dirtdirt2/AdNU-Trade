@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bookmark } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
 import { Navbar, BottomNav, ProductGrid, EmptyState } from './market/components.jsx';
 import { store } from './market/store.js';
 import {
@@ -216,7 +216,7 @@ export default function ProfilePage() {
   const recentTransactions = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 4);
   const recentListings = [...listings].slice(0, 4);
   const stats = [
-    { label: 'Listings', value: listings.length, tab: 'listings' },
+    { label: 'Listings', value: p?.totalListingsCreated ?? 0, tab: 'listings' },
     { label: 'Active Listings', value: listings.filter((listing) => listing.status === 'approved').length, tab: 'listings' },
     { label: 'Purchases', value: purchases.length, tab: 'purchases' },
     { label: 'Sales', value: sales.length, tab: 'sales' },
@@ -258,9 +258,9 @@ export default function ProfilePage() {
             {(tab === 'purchases' ? purchases : sales).length ? <div className="space-y-3">{(tab === 'purchases' ? purchases : sales).map((tx) => <TxCard key={tx.id} tx={tx} onOpen={openTx} />)}</div> : <EmptyState title={tab === 'purchases' ? 'No purchases yet' : 'No completed sales yet'} text={tab === 'purchases' ? 'Your purchases will appear here.' : 'Only completed sales appear here. Once a transaction is completed, it will show up here.'} />}
           </section>}
 
-          {tab === 'saved' && <section><H2>Saved Items</H2>
+          {tab === 'saved' && <section><H2>Cart</H2>
             {favoritesError && <p role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{favoritesError}</p>}
-            {savedProducts.length ? <ProductGrid items={savedProducts} favs={favs} onFav={toggleFav} onOpen={openItem} /> : <EmptyState icon={Bookmark} title="No Saved Items" text="Products you save from the marketplace will appear here." action="Browse Marketplace" onAction={() => go('#/home')} />}
+            {savedProducts.length ? <ProductGrid items={savedProducts} favs={favs} onFav={toggleFav} onOpen={openItem} /> : <EmptyState icon={ShoppingCart} title="Your Cart Is Empty" text="Add products from the marketplace and they will appear here." action="Browse Marketplace" onAction={() => go('#/home')} />}
           </section>}
 
           {tab === 'settings' && <section><H2>Settings</H2><SettingsPanel p={p} onEditInfo={() => setModal({ type: 'edit' })} onChangePw={() => setModal({ type: 'pw' })} onLogout={() => setModal({ type: 'logout' })} /></section>}

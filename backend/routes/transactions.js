@@ -8,8 +8,7 @@ const {
   ACTIVE_TRANSACTION_STATUSES,
   PENDING_PURCHASE_STATUSES,
   CANCELLABLE_TRANSACTION_STATUSES,
-  isValidMeetupDate,
-  isValidMeetupTime,
+  isValidMeetupDateTime,
   validateTransactionTransition,
   partitionOtherActiveTransactions,
 } = require('../utils/transactionRules');
@@ -41,11 +40,11 @@ const findTransaction = async (idParam) => {
     include: {
       product: {
         include: {
-          seller: { select: { id: true, fullName: true, role: true } },
+          seller: { select: { id: true, username: true, fullName: true, role: true } },
         },
       },
-      buyer: { select: { id: true, fullName: true, role: true } },
-      seller: { select: { id: true, fullName: true, role: true } },
+      buyer: { select: { id: true, username: true, fullName: true, role: true } },
+      seller: { select: { id: true, username: true, fullName: true, role: true } },
     },
   });
 };
@@ -64,8 +63,8 @@ router.get('/', verifyToken, async (req, res) => {
       },
       include: {
         product: true,
-        buyer: { select: { id: true, fullName: true, role: true } },
-        seller: { select: { id: true, fullName: true, role: true } },
+        buyer: { select: { id: true, username: true, fullName: true, role: true } },
+        seller: { select: { id: true, username: true, fullName: true, role: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -111,8 +110,8 @@ router.put('/:id/meetup', verifyToken, async (req, res) => {
     const meetupDate = typeof req.body.meetupDate === 'string' ? req.body.meetupDate.trim() : '';
     const meetupTime = typeof req.body.meetupTime === 'string' ? req.body.meetupTime.trim() : '';
     if (!location || !meetupDate || !meetupTime || location.length > 250 ||
-        !isValidMeetupDate(meetupDate) || !isValidMeetupTime(meetupTime)) {
-      return res.status(400).json({ error: 'Enter a valid campus meetup location, calendar date, and 24-hour time.' });
+        !isValidMeetupDateTime(meetupDate, meetupTime)) {
+      return res.status(400).json({ error: 'Meetups must be scheduled for a future time between 6:00 AM and 9:00 PM.' });
     }
 
     const updateResult = await prisma.transaction.updateMany({
@@ -138,8 +137,8 @@ router.put('/:id/meetup', verifyToken, async (req, res) => {
       where: { id: transaction.id },
       include: {
         product: true,
-        buyer: { select: { id: true, fullName: true, role: true } },
-        seller: { select: { id: true, fullName: true, role: true } },
+        buyer: { select: { id: true, username: true, fullName: true, role: true } },
+        seller: { select: { id: true, username: true, fullName: true, role: true } },
       },
     });
 
@@ -185,11 +184,13 @@ router.post('/:id/meetup-response', verifyToken, async (req, res) => {
     const location = typeof req.body.location === 'string' ? req.body.location.trim() : '';
     const meetupDate = typeof req.body.meetupDate === 'string' ? req.body.meetupDate.trim() : '';
     const meetupTime = typeof req.body.meetupTime === 'string' ? req.body.meetupTime.trim() : '';
+    const proposedDate = meetupDate || transaction.meetupDate;
+    const proposedTime = meetupTime || transaction.meetupTime;
+
     if (action === 'renegotiate' &&
         ((location && location.length > 250) ||
-         (meetupDate && !isValidMeetupDate(meetupDate)) ||
-         (meetupTime && !isValidMeetupTime(meetupTime)))) {
-      return res.status(400).json({ error: 'Enter valid counter-proposal meetup details.' });
+         ((meetupDate || meetupTime) && !isValidMeetupDateTime(proposedDate, proposedTime)))) {
+      return res.status(400).json({ error: 'Counter-proposals must use a future meetup time between 6:00 AM and 9:00 PM.' });
     }
 
     // A purchase request reserves the product as soon as it is created. This
@@ -297,8 +298,8 @@ router.post('/:id/meetup-response', verifyToken, async (req, res) => {
         where: { id: transaction.id },
         include: {
           product: true,
-          buyer: { select: { id: true, fullName: true, role: true } },
-          seller: { select: { id: true, fullName: true, role: true } },
+          buyer: { select: { id: true, username: true, fullName: true, role: true } },
+          seller: { select: { id: true, username: true, fullName: true, role: true } },
         },
       });
 
@@ -438,8 +439,8 @@ router.post('/:id/status', verifyToken, async (req, res) => {
         where: { id: transaction.id },
         include: {
           product: true,
-          buyer: { select: { id: true, fullName: true, role: true } },
-          seller: { select: { id: true, fullName: true, role: true } },
+          buyer: { select: { id: true, username: true, fullName: true, role: true } },
+          seller: { select: { id: true, username: true, fullName: true, role: true } },
         },
       });
     });
