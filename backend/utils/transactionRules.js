@@ -30,7 +30,36 @@ function isValidMeetupTime(value) {
 
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
-  return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
+
+  if (minutes > 59) return false;
+
+  const totalMinutes = hours * 60 + minutes;
+  return totalMinutes >= 360 && totalMinutes <= 1260;
+}
+
+function isValidMeetupDateTime(date, time, now = new Date()) {
+  if (!isValidMeetupDate(date) || !isValidMeetupTime(time)) return false;
+
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const today = values.year + '-' + values.month + '-' + values.day;
+
+  if (date < today) return false;
+  if (date > today) return true;
+
+  const currentMinutes = Number(values.hour) * 60 + Number(values.minute);
+  const selectedMinutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+  return selectedMinutes > currentMinutes;
 }
 
 function validateTransactionTransition({
@@ -95,6 +124,7 @@ module.exports = {
   CANCELLABLE_TRANSACTION_STATUSES,
   isValidMeetupDate,
   isValidMeetupTime,
+  isValidMeetupDateTime,
   validateTransactionTransition,
   partitionOtherActiveTransactions,
 };

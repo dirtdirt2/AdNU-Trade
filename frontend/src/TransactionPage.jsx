@@ -5,10 +5,11 @@ import { MessageSeller } from "./market/Details.jsx";
 import { store } from "./market/store.js";
 import {
   TransactionHeader, TransactionStatus, ProductSummary, PaymentSummary, TransactionActions,
-  BuyerInfo, SellerInfo, MeetupDetails, PaymentMethod, TransactionTimeline, SafetyNotice, RatingForm,
+  BuyerInfo, SellerInfo, MeetupDetails, PaymentMethod, SafetyNotice, RatingForm,
 } from "./transaction/components.jsx";
 import { ConfirmationModal, CancellationModal } from "./transaction/Modals.jsx";
 import { Maximize2, X, User } from "lucide-react";
+import { peso } from "./market/data.js";
 
 function ActionConfirmationModal({ title, message, onConfirm, onClose }) {
   return (
@@ -56,7 +57,6 @@ export default function TransactionPage() {
   const [txId, setTxId] = useState(savedTxId || `#ADT-${new Date().getFullYear()}-PENDING`);
   const [displayCode, setDisplayCode] = useState(savedTxId || store.txId || "");
   const [status, setStatus] = useState(store.txStatus || "placed");
-  const [events, setEvents] = useState([]);
 
   // Image gallery and lightbox state for all attached images
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -156,7 +156,8 @@ export default function TransactionPage() {
         let initialUser = {
           id: userIdFromToken || parsedUser?.id || parsedUser?.userId || parsedUser?.user?.id,
           fullName: resolvedFullName,
-          ...parsedUser
+          ...parsedUser,
+          username: parsedUser?.username || parsedUser?.user?.username || decodedToken?.username || ""
         };
 
         setCurrentUser(initialUser);
@@ -203,29 +204,6 @@ export default function TransactionPage() {
     };
   }, [txId, fetchTransactionDetails]);
 
-  const [initializedEvents, setInitializedEvents] = useState(false);
-
-  useEffect(() => {
-    if (txRecord && !initializedEvents) {
-      const history = [{ at: new Date(txRecord.createdAt), text: "Order placed" }];
-
-      if (txRecord.agreedAt) {
-        history.push({ at: new Date(txRecord.agreedAt), text: "Meetup agreed" });
-      }
-      if (txRecord.readyAt) {
-        history.push({ at: new Date(txRecord.readyAt), text: "Item marked ready for meetup" });
-      }
-      if (txRecord.completedAt) {
-        history.push({ at: new Date(txRecord.completedAt), text: "Item received and cash paid, transaction completed" });
-      }
-      if (txRecord.cancelledAt) {
-        history.push({ at: new Date(txRecord.cancelledAt), text: "Transaction cancelled" });
-      }
-
-      setEvents(history);
-      setInitializedEvents(true);
-    }
-  }, [txRecord, initializedEvents]);
 
   if (isLoading) {
     return (
@@ -295,10 +273,21 @@ export default function TransactionPage() {
   const sellerId = String(txRecord?.sellerId || txRecord?.product?.sellerId || item?.sellerId || item?.seller?.id || item?.userId || "");
   const isSeller = Boolean(currentUserId && sellerId && currentUserId === sellerId);
 
+  const buyerUsername =
+    txRecord?.buyer?.username ||
+    (!isSeller ? currentUser?.username : "") ||
+    "";
+
+  const sellerUsername =
+    txRecord?.seller?.username ||
+    txRecord?.product?.seller?.username ||
+    item?.seller?.username ||
+    item?.user?.username ||
+    "";
+
   const qty = 1;
   const total = Number(item.price) * qty;
   const locked = ["confirmed", "ready", "completed", "cancelled"].includes(status);
-  const log = (text) => setEvents((e) => [...e, { at: new Date(), text }]);
 
   const syncStatusToBackend = async (newStatus, logText, extraPayload = {}) => {
     const activeTxId = localStorage.getItem('adnu_active_txId') || txId;
@@ -307,7 +296,6 @@ export default function TransactionPage() {
     // received a persisted transaction ID. Real transactions always sync first.
     if (!activeTxId || activeTxId.includes('PENDING')) {
       setStatus(newStatus);
-      log(logText);
       return true;
     }
 
@@ -332,7 +320,6 @@ export default function TransactionPage() {
       } else {
         setStatus(newStatus);
       }
-      log(logText);
       return true;
     } catch (err) {
       console.error("Failed to sync transaction status to backend:", err);
@@ -374,7 +361,7 @@ export default function TransactionPage() {
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
       <Navbar query={query} setQuery={setQuery} onNav={home} />
-      <main className="mx-auto max-w-[1250px] space-y-5 px-4 pb-28 pt-8 sm:px-8 lg:pb-12">
+      <main className="mx-auto max-w-[1250px] space-y-5 px-4 pb-40 pt-8 sm:px-8 lg:pb-12">
 
         <TransactionHeader id={displayCode || txId} onRefresh={fetchTransactionDetails} />
         <TransactionStatus status={status} />
@@ -392,7 +379,7 @@ export default function TransactionPage() {
             txId={txRecord?.id || store.txId || txId}
             isSeller={isSeller}
             status={status}
-            onChange={(next, note) => { setM(next); log(note); }}
+            onChange={(next) => setM(next)}
           />
           <PaymentMethod pay={pay} setPay={setPay} locked={locked} status={status} total={total} />
         </div>
@@ -448,7 +435,7 @@ export default function TransactionPage() {
               <p className="text-xs text-slate-500 mt-1 line-clamp-2">{item.description || item.desc}</p>
               <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                 <span className="text-slate-400">Price:</span>
-                <span className="font-bold text-slate-800">₱{item.price}</span>
+                <span className="font-bold text-slate-800">{peso(item.price)}</span>
               </div>
             </div>
           </div>
@@ -461,11 +448,11 @@ export default function TransactionPage() {
         {/* Buyer & Seller Information Cards using BuyerInfo and SellerInfo */}
         <div className="grid gap-5 md:grid-cols-2">
           {/* Buyer Card */}
-          <BuyerInfo p={{ name: buyerName }} />
+          <BuyerInfo p={{ name: buyerName, username: buyerUsername }} />
 
           {/* Seller Card */}
           {!isSeller && (
-            <SellerInfo p={{ name: sellerName }} onMessage={on.message} isSeller={isSeller} />
+            <SellerInfo p={{ name: sellerName, username: sellerUsername }} onMessage={on.message} isSeller={isSeller} />
           )}
         </div>
 
@@ -475,11 +462,29 @@ export default function TransactionPage() {
           </div>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          <TransactionTimeline events={events} />
+        <div>
           <SafetyNotice />
         </div>
       </main>
+      {status === "placed" && !isSeller && (
+        <div className="fixed inset-x-0 bottom-[4.5rem] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-6px_20px_-12px_rgba(15,23,42,0.3)] backdrop-blur sm:hidden">
+          <div className="mx-auto flex max-w-lg items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-medium text-slate-500">Total</p>
+              <p className="truncate text-lg font-bold text-slate-900">{peso(total)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={on.buy}
+              disabled={!isFormComplete}
+              style={{ background: NAVY_LIGHT }}
+              className="flex h-11 shrink-0 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Confirm Purchase
+            </button>
+          </div>
+        </div>
+      )}
       <BottomNav view="none" onNav={home} />
 
       {/* Full-Scale Lightbox Modal */}
@@ -552,7 +557,6 @@ export default function TransactionPage() {
               // and reserved the product atomically. Do not send a second status
               // request for the same pending state.
               setStatus("pending");
-              log("Purchase confirmed, awaiting seller agreement on campus meetup terms");
             } catch (err) {
               console.error(err);
               alert("An error occurred during checkout.");

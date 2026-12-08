@@ -3,6 +3,7 @@ const {
   CANCELLABLE_TRANSACTION_STATUSES,
   isValidMeetupDate,
   isValidMeetupTime,
+  isValidMeetupDateTime,
   validateTransactionTransition,
   partitionOtherActiveTransactions,
 } = require('../utils/transactionRules');
@@ -41,12 +42,35 @@ describe('Transaction workflow rules', () => {
       expect(isValidMeetupDate('not-a-date')).toBe(false);
     });
 
-    it('accepts valid 24-hour times and rejects invalid times', () => {
-      expect(isValidMeetupTime('00:00')).toBe(true);
-      expect(isValidMeetupTime('23:59')).toBe(true);
+    it('accepts only meetup times from 6:00 AM through 9:00 PM', () => {
+      expect(isValidMeetupTime('05:59')).toBe(false);
+      expect(isValidMeetupTime('06:00')).toBe(true);
+      expect(isValidMeetupTime('06:01')).toBe(true);
+      expect(isValidMeetupTime('12:00')).toBe(true);
+      expect(isValidMeetupTime('20:59')).toBe(true);
+      expect(isValidMeetupTime('21:00')).toBe(true);
+      expect(isValidMeetupTime('21:01')).toBe(false);
+      expect(isValidMeetupTime('21:59')).toBe(false);
       expect(isValidMeetupTime('24:00')).toBe(false);
       expect(isValidMeetupTime('12:60')).toBe(false);
       expect(isValidMeetupTime('9:30')).toBe(false);
+    });
+
+    it('requires same-day meetup times to be later than the current Manila time', () => {
+      const now = new Date('2026-12-08T09:32:00.000Z');
+
+      expect(isValidMeetupDateTime('2026-12-08', '17:31', now)).toBe(false);
+      expect(isValidMeetupDateTime('2026-12-08', '17:32', now)).toBe(false);
+      expect(isValidMeetupDateTime('2026-12-08', '17:33', now)).toBe(true);
+    });
+
+    it('accepts future dates and rejects past dates', () => {
+      const now = new Date('2026-12-08T09:32:00.000Z');
+
+      expect(isValidMeetupDateTime('2026-12-09', '06:00', now)).toBe(true);
+      expect(isValidMeetupDateTime('2026-12-07', '18:00', now)).toBe(false);
+      expect(isValidMeetupDateTime('2026-12-09', '05:59', now)).toBe(false);
+      expect(isValidMeetupDateTime('2026-12-09', '21:01', now)).toBe(false);
     });
   });
 

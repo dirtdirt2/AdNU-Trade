@@ -12,7 +12,7 @@ export const SORTS = [
   { id: "low", label: "Price: Low to High" },
   { id: "high", label: "Price: High to Low" },
 ];
-export const peso = (n) => `₱${Number(n).toLocaleString("en-PH")}`;
+export const peso = (n) => `\u20B1${Number(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const postedOn = (days) =>
   new Date(Date.now() - days * 864e5).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
 

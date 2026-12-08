@@ -8,7 +8,7 @@ const upload = require('../middleware/upload');
 const { validateUploadedImages, cleanupUploadedFiles } = require('../middleware/upload');
 const path = require('path');
 const { createNotification, notifyAdmins } = require('../utils/notifications');
-const { ACTIVE_TRANSACTION_STATUSES, isValidMeetupDate, isValidMeetupTime } = require('../utils/transactionRules');
+const { ACTIVE_TRANSACTION_STATUSES, isValidMeetupDateTime } = require('../utils/transactionRules');
 const cloudinary = require('../config/cloudinary');
 const { createProductIdempotently } = require('../utils/idempotency');
 
@@ -132,7 +132,7 @@ router.post(
               },
               include: {
                 seller: {
-                  select: { id: true, fullName: true, role: true },
+                  select: { id: true, username: true, fullName: true, role: true },
                 },
               },
             });
@@ -203,7 +203,7 @@ router.get('/', optionalVerifyToken, async (req, res) => {
       },
       include: {
         seller: {
-          select: { id: true, fullName: true, role: true },
+          select: { id: true, username: true, fullName: true, role: true },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -222,7 +222,7 @@ router.get('/my-listings', verifyToken, async (req, res) => {
     const userProducts = await prisma.product.findMany({
       where: { sellerId: req.user.userId },
       include: {
-        seller: { select: { id: true, fullName: true, role: true } },
+        seller: { select: { id: true, username: true, fullName: true, role: true } },
         listingFees: { orderBy: { createdAt: 'desc' } },
         listingPayments: {
           orderBy: { createdAt: 'desc' },
@@ -295,7 +295,7 @@ router.patch('/:id/status', verifyToken, async (req, res) => {
       }
       return tx.product.findUnique({
         where: { id: product.id },
-        include: { seller: { select: { id: true, fullName: true, role: true } } },
+        include: { seller: { select: { id: true, username: true, fullName: true, role: true } } },
       });
     });
 
@@ -317,7 +317,7 @@ router.get('/:id', optionalVerifyToken, async (req, res) => {
       where: { id },
       include: {
         seller: {
-          select: { id: true, fullName: true, role: true },
+          select: { id: true, username: true, fullName: true, role: true },
         },
       },
     });
@@ -371,8 +371,8 @@ router.post('/:id/buy', verifyToken, async (req, res) => {
     if (!location || !meetupDate || !meetupTime) {
       return res.status(400).json({ error: 'Campus meetup location, date, and time are required.' });
     }
-    if (location.length > 250 || !isValidMeetupDate(meetupDate) || !isValidMeetupTime(meetupTime)) {
-      return res.status(400).json({ error: 'Enter valid campus meetup details.' });
+    if (location.length > 250 || !isValidMeetupDateTime(meetupDate, meetupTime)) {
+      return res.status(400).json({ error: 'Meetups must be scheduled for a future time between 6:00 AM and 9:00 PM.' });
     }
 
     const totalPrice = Number(product.price);
@@ -419,8 +419,8 @@ router.post('/:id/buy', verifyToken, async (req, res) => {
         },
         include: {
           product: true,
-          buyer: { select: { id: true, fullName: true, role: true } },
-          seller: { select: { id: true, fullName: true, role: true } },
+          buyer: { select: { id: true, username: true, fullName: true, role: true } },
+          seller: { select: { id: true, username: true, fullName: true, role: true } },
         },
       });
     });

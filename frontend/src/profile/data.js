@@ -20,6 +20,7 @@ export const toProfileView = (user = {}) => {
   const names = fullName.split(/\s+/).filter(Boolean);
   return {
     id: user.id || '',
+    username: String(user.username || '').trim(),
     fullName,
     first: names[0] || '',
     last: names.slice(1).join(' '),
@@ -34,6 +35,7 @@ const getStoredUser = () => {
   const payload = readTokenPayload() || {};
   return toProfileView({
     id: payload.userId || payload.id,
+    username: payload.username,
     fullName: payload.fullName || payload.name,
     email: payload.email,
     role: payload.role,
