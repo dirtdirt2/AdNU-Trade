@@ -168,7 +168,7 @@ export function Navbar({ query, setQuery, onNav, profileActive = false, msgActiv
   const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50";
 
   return (
-    <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/70 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/70 bg-white">
       <div className="mx-auto flex h-[68px] max-w-[1500px] items-center gap-3 px-4 sm:h-20 sm:px-6">
         <div className="shrink-0 lg:w-52">
           <BrandMark />
