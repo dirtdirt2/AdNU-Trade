@@ -216,7 +216,7 @@ export default function ProfilePage() {
   const recentTransactions = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 4);
   const recentListings = [...listings].slice(0, 4);
   const stats = [
-    { label: 'Listings', value: listings.length, tab: 'listings' },
+    { label: 'Listings', value: p?.totalListingsCreated ?? 0, tab: 'listings' },
     { label: 'Active Listings', value: listings.filter((listing) => listing.status === 'approved').length, tab: 'listings' },
     { label: 'Purchases', value: purchases.length, tab: 'purchases' },
     { label: 'Sales', value: sales.length, tab: 'sales' },

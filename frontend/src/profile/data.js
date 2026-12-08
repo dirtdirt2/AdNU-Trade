@@ -28,6 +28,7 @@ export const toProfileView = (user = {}) => {
     role: user.role || 'student',
     isVerified: Boolean(user.isVerified),
     createdAt: user.createdAt || null,
+    totalListingsCreated: Number(user.totalListingsCreated || 0),
   };
 };
 
