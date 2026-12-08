@@ -1,7 +1,7 @@
 import { apiUrl, API_BASE_URL } from "./api.js";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { MessageCircle } from "lucide-react";
-import { Navbar, EmptyState } from "./market/components.jsx";
+import { Navbar, Sidebar, BottomNav, EmptyState } from "./market/components.jsx";
 import {
   ConversationSidebar,
   ChatHeader,
@@ -206,14 +206,18 @@ export default function MessagesPage() {
     <div className="flex h-[100dvh] flex-col bg-slate-50 font-sans text-slate-900">
       <Navbar query={navQ} setQuery={setNavQ} onNav={(v) => go(`#/${v}`)} msgActive />
 
+      <div className="mx-auto flex min-h-0 w-full max-w-[1500px] flex-1">
+        <Sidebar view="messages" onNav={(v) => go(`#/${v}`)} />
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col pb-[calc(3.75rem+env(safe-area-inset-bottom))] lg:pb-0">
+
       {loading ? (
         <div className="m-auto text-sm text-slate-400">Loading messages...</div>
       ) : conversations.length === 0 ? (
-        <main className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6">
           <div className="mx-auto mt-10 max-w-xl">
             <EmptyState icon={MessageCircle} title="No Messages Yet" text="Start a conversation with a seller or buyer to discuss an item." action="Browse Items" onAction={() => go("#/home")} />
           </div>
-        </main>
+        </div>
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Sidebar */}
@@ -271,6 +275,9 @@ export default function MessagesPage() {
           </section>
         </div>
       )}
+        </main>
+      </div>
+      <BottomNav view="messages" onNav={(v) => go(`#/${v}`)} />
 
       {modal === "report" && activeConv && <ReportModal name={activeConv.name} onClose={() => setModal(null)} />}
       {modal === "profile" && activeConv && <ProfileModal c={activeConv} onClose={() => setModal(null)} />}
