@@ -44,7 +44,9 @@ const profileRoutes = require('./routes/profile');
 const listingPaymentRoutes = require('./routes/listingPayments');
 
 const transactionRoutes = require('./routes/transactions');
+const visitorRoutes = require('./routes/visitors');
 app.use('/api/transactions', transactionRoutes);
+app.use('/api/visitors', visitorRoutes);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);

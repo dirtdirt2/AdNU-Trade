@@ -25,14 +25,41 @@ const getFreeListingsEnabled = async (client = prisma) => {
   return Boolean(setting?.value);
 };
 
+// Get the current calendar date in Philippine time as a UTC date-only value.
+const getManilaToday = () => {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+
+  const values = Object.fromEntries(
+    parts
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, part.value])
+  );
+
+  return new Date(Date.UTC(
+    Number(values.year),
+    Number(values.month) - 1,
+    Number(values.day)
+  ));
+};
+
 // Admin dashboard analytics. Test products are excluded from all product metrics.
 router.get('/analytics', async (_req, res) => {
   try {
+    const today = getManilaToday();
+    const startDate = new Date(today);
+    startDate.setUTCDate(startDate.getUTCDate() - 29);
+
     const [
       registeredEmails,
       soldItems,
       totalListedItems,
       activeListings,
+      visitorGroups,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.product.count({
@@ -44,13 +71,44 @@ router.get('/analytics', async (_req, res) => {
       prisma.product.count({
         where: { isTestProduct: false, status: 'approved' },
       }),
+      prisma.dailyVisitor.groupBy({
+        by: ['visitDate'],
+        where: {
+          visitDate: { gte: startDate, lte: today },
+        },
+        _count: { _all: true },
+      }),
     ]);
+
+    const countsByDate = new Map(
+      visitorGroups.map((group) => [
+        group.visitDate.toISOString().slice(0, 10),
+        group._count._all,
+      ])
+    );
+
+    const visitorHistory = [];
+
+    for (let offset = 0; offset < 30; offset++) {
+      const date = new Date(startDate);
+      date.setUTCDate(date.getUTCDate() + offset);
+      const dateString = date.toISOString().slice(0, 10);
+
+      visitorHistory.push({
+        date: dateString,
+        visitors: countsByDate.get(dateString) || 0,
+      });
+    }
+
+    const todayString = today.toISOString().slice(0, 10);
 
     return res.json({
       registeredEmails,
       soldItems,
       totalListedItems,
       activeListings,
+      todayVisitors: countsByDate.get(todayString) || 0,
+      visitorHistory,
     });
   } catch (error) {
     console.error('Error fetching admin analytics:', error);

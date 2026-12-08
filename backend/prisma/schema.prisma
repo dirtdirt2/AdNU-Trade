@@ -215,3 +215,14 @@ model AppSetting {
 
   @@map("app_settings")
 }
+
+model DailyVisitor {
+  id        String   @id @default(uuid())
+  visitorId String   @map("visitor_id") @db.VarChar(36)
+  visitDate DateTime @map("visit_date") @db.Date
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([visitorId, visitDate], map: "daily_visitors_visitor_id_visit_date_key")
+  @@index([visitDate])
+  @@map("daily_visitors")
+}

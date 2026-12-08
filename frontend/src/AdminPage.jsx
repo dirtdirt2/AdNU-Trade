@@ -21,6 +21,164 @@ import {
   X
 } from 'lucide-react';
 
+function DailyVisitorsChart({ history, todayVisitors, isLoading }) {
+  const chartWidth = 720;
+  const chartHeight = 220;
+  const left = 42;
+  const right = 16;
+  const top = 18;
+  const bottom = 34;
+  const plotWidth = chartWidth - left - right;
+  const plotHeight = chartHeight - top - bottom;
+
+  const values = history.map((entry) => entry.visitors);
+  const maxVisitors = Math.max(1, ...values);
+  const yMaximum = Math.max(5, Math.ceil(maxVisitors / 5) * 5);
+
+  const points = history.map((entry, index) => {
+    const x = left + (history.length <= 1
+      ? plotWidth / 2
+      : (index / (history.length - 1)) * plotWidth);
+    const y = top + plotHeight - (entry.visitors / yMaximum) * plotHeight;
+
+    return { ...entry, x, y };
+  });
+
+  const linePoints = points.map((point) => `${point.x},${point.y}`).join(' ');
+
+  const dateLabel = (date) => new Intl.DateTimeFormat('en-PH', {
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(`${date}T00:00:00`));
+
+  const labelIndexes = history.length > 0
+    ? [...new Set([0, Math.floor((history.length - 1) / 4),
+        Math.floor((history.length - 1) / 2),
+        Math.floor(((history.length - 1) * 3) / 4),
+        history.length - 1])]
+    : [];
+
+  return (
+    <div className="mt-5 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+        <div>
+          <h3 className="text-sm font-black text-slate-800">
+            Daily Unique Visitors
+          </h3>
+          <p className="text-xs text-slate-400 mt-1">
+            Unique browsers recorded per day · Last 30 days
+          </p>
+        </div>
+
+        <div className="text-right">
+          <p className="text-xs uppercase font-bold tracking-wider text-slate-400">
+            Today's Visitors
+          </p>
+          <p className="text-3xl font-black text-blue-600 mt-1">
+            {isLoading ? '-' : todayVisitors.toLocaleString()}
+          </p>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="h-52 flex items-center justify-center text-sm text-slate-400">
+          Loading visitor history...
+        </div>
+      ) : history.length === 0 ? (
+        <div className="h-52 flex items-center justify-center text-sm text-slate-400">
+          No visitor history available yet.
+        </div>
+      ) : (
+        <div className="w-full overflow-hidden">
+          <svg
+            viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+            className="w-full h-auto"
+            role="img"
+            aria-label="Daily unique visitors over the last 30 days"
+          >
+            {[0, 1, 2, 3, 4].map((step) => {
+              const y = top + (plotHeight / 4) * step;
+              const value = Math.round(yMaximum * (4 - step) / 4);
+
+              return (
+                <g key={step}>
+                  <line
+                    x1={left}
+                    y1={y}
+                    x2={chartWidth - right}
+                    y2={y}
+                    stroke="#e2e8f0"
+                    strokeDasharray="4 4"
+                  />
+                  <text
+                    x={left - 9}
+                    y={y + 4}
+                    textAnchor="end"
+                    fontSize="10"
+                    fill="#94a3b8"
+                  >
+                    {value}
+                  </text>
+                </g>
+              );
+            })}
+
+            {points.length > 1 && (
+              <polyline
+                points={linePoints}
+                fill="none"
+                stroke="#2563eb"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+
+            {points.map((point) => (
+              <circle
+                key={point.date}
+                cx={point.x}
+                cy={point.y}
+                r="3.5"
+                fill="#2563eb"
+                stroke="white"
+                strokeWidth="1.5"
+              >
+                <title>
+                  {dateLabel(point.date)}: {point.visitors} visitors
+                </title>
+              </circle>
+            ))}
+
+            {labelIndexes.map((index) => {
+              const point = points[index];
+
+              return (
+                <text
+                  key={point.date}
+                  x={point.x}
+                  y={chartHeight - 8}
+                  textAnchor={
+                    index === 0 ? 'start' :
+                    index === points.length - 1 ? 'end' : 'middle'
+                  }
+                  fontSize="10"
+                  fill="#94a3b8"
+                >
+                  {dateLabel(point.date)}
+                </text>
+              );
+            })}
+          </svg>
+        </div>
+      )}
+
+      <p className="text-[11px] text-slate-400 mt-3">
+        Counts represent browser IDs, not verified individual people. Administrator accounts are excluded.
+      </p>
+    </div>
+  );
+}
 export default function AdminPage({ onLogout }) {
   const [activeTab, setActiveTab] = useState('products'); // 'products' | 'admins'
 
@@ -52,6 +210,8 @@ export default function AdminPage({ onLogout }) {
     soldItems: 0,
     totalListedItems: 0,
     activeListings: 0,
+    todayVisitors: 0,
+    visitorHistory: [],
   });
   const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
 
@@ -178,6 +338,18 @@ export default function AdminPage({ onLogout }) {
         soldItems: Number(data.soldItems) || 0,
         totalListedItems: Number(data.totalListedItems) || 0,
         activeListings: Number(data.activeListings) || 0,
+        todayVisitors: Number(data.todayVisitors) || 0,
+        visitorHistory: Array.isArray(data.visitorHistory)
+          ? data.visitorHistory
+              .filter((entry) =>
+                typeof entry.date === 'string' &&
+                Number.isFinite(Number(entry.visitors))
+              )
+              .map((entry) => ({
+                date: entry.date,
+                visitors: Math.max(0, Number(entry.visitors)),
+              }))
+          : [],
       });
     } catch (err) {
       setApiError(err.message || 'Could not load admin analytics.');
@@ -644,6 +816,11 @@ export default function AdminPage({ onLogout }) {
                   </div>
                 </div>
               </div>
+            <DailyVisitorsChart
+              history={analytics.visitorHistory}
+              todayVisitors={analytics.todayVisitors}
+              isLoading={isLoadingAnalytics}
+            />
             </div>
 
             {/* Admin Queue Metrics */}
