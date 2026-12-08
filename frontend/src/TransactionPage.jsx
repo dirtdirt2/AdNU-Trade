@@ -477,8 +477,7 @@ export default function TransactionPage() {
               type="button"
               onClick={on.buy}
               disabled={!isFormComplete}
-              style={{ background: NAVY_LIGHT }}
-              className="flex h-11 shrink-0 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-11 shrink-0 items-center justify-center rounded-xl bg-blue-900 px-5 text-sm font-semibold text-white shadow-md transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Confirm Purchase
             </button>
