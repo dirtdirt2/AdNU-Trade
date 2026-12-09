@@ -466,25 +466,6 @@ export default function TransactionPage() {
           <SafetyNotice />
         </div>
       </main>
-      {status === "placed" && !isSeller && (
-        <div className="fixed inset-x-0 bottom-[4.5rem] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-6px_20px_-12px_rgba(15,23,42,0.3)] backdrop-blur sm:hidden">
-          <div className="mx-auto flex max-w-lg items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium text-slate-500">Total</p>
-              <p className="truncate text-lg font-bold text-slate-900">{peso(total)}</p>
-            </div>
-            <button
-              type="button"
-              onClick={on.buy}
-              disabled={!isFormComplete}
-              style={{ background: NAVY_LIGHT }}
-              className="flex h-11 shrink-0 items-center justify-center rounded-xl px-5 text-sm font-semibold text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Confirm Purchase
-            </button>
-          </div>
-        </div>
-      )}
       <BottomNav view="none" onNav={home} />
 
       {/* Full-Scale Lightbox Modal */}
