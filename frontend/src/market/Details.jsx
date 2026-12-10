@@ -1,6 +1,6 @@
 import { apiUrl, API_BASE_URL } from "../api.js";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { X, Star, MessageCircle, HandCoins, ArrowLeft, Send, GraduationCap, ShoppingBag, ShoppingCart } from "lucide-react";
+import { X, Star, MessageCircle, ArrowLeft, Send, GraduationCap, ShoppingBag, ShoppingCart } from "lucide-react";
 import { NAVY, NAVY_LIGHT } from "../ui.jsx";
 import { CatIcon } from "./components.jsx";
 import { CATEGORIES, CONDITIONS, peso, postedOn } from "./data.js";
@@ -191,8 +191,7 @@ export function ProductDetails({ item: initialItem, onMessage, onBuy, onClose, f
                 >
                   <ShoppingCart size={17} /> {fav ? "In Cart" : "Add to Cart"}
                 </button>
-                <button onClick={() => onMessage(item, "msg")} className={`${outline} w-full px-3`}><MessageCircle size={17} /> Message Seller</button>
-                <button onClick={() => onMessage(item, "offer")} className={`${outline} w-full px-3`}><HandCoins size={17} /> Make an Offer</button>
+                <button onClick={() => onMessage(item, "msg")} className={`${outline} col-span-2 w-full px-3`}><MessageCircle size={17} /> Message Seller</button>
               </>
             )}
           </div>

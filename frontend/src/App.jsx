@@ -9,6 +9,7 @@ import MessagesPage from "./MessagesPage.jsx";
 import ProfilePage from "./ProfilePage.jsx";
 import AdminPage from "./AdminPage.jsx";
 import NotificationsPage from "./NotificationsPage.jsx";
+import CartPage from "./CartPage.jsx";
 
 const getInitialRoute = () => {
   const hash = window.location.hash;
@@ -37,6 +38,7 @@ export default function App() {
       const protectedRoutes = [
         "#/listings",
         "#/saved",
+        "#/cart",
         "#/transactions",
         "#/transaction",
         "#/profile",
@@ -201,7 +203,7 @@ export default function App() {
     return <HomePage />;
   }
 
-  if (route === "#/saved") return <ProfilePage initialTab="saved" />;
+  if (route === "#/cart" || route === "#/saved") return <CartPage />;
   if (route === "#/transaction") return <TransactionPage />;
   if (route.startsWith("#/messages")) return <MessagesPage />;
   if (route === "#/profile") return <ProfilePage />;

@@ -467,7 +467,7 @@ export function MeetupDetails({ m, onChange, locked, txId, isSeller, status }) {
                 <Info label="Meetup Date" value={isNaN(when) ? "Not set" : when.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
                 <Info label="Meetup Time" value={isNaN(when) ? "Not set" : when.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} />
               </div>
-              <span className="mt-2 flex items-center justify-end gap-1.5 px-1 text-xs font-medium" style={{ color: NAVY_LIGHT }}>
+              <span className="mt-2 flex items-center justify-center gap-1.5 px-1 text-xs font-medium" style={{ color: NAVY_LIGHT }}>
                 <Pencil size={13} /> Tap anywhere here to edit meetup details
               </span>
             </button>

@@ -157,7 +157,7 @@ export default function TransactionPage() {
           id: userIdFromToken || parsedUser?.id || parsedUser?.userId || parsedUser?.user?.id,
           fullName: resolvedFullName,
           ...parsedUser,
-          username: parsedUser?.username || parsedUser?.user?.username || decodedToken?.username || ""
+          username: decodedToken?.username || parsedUser?.username || parsedUser?.user?.username || ""
         };
 
         setCurrentUser(initialUser);
@@ -364,7 +364,6 @@ export default function TransactionPage() {
       <main className="mx-auto max-w-[1250px] space-y-5 px-4 pb-40 pt-8 sm:px-8 lg:pb-12">
 
         <TransactionHeader id={displayCode || txId} onRefresh={fetchTransactionDetails} />
-        <TransactionStatus status={status} />
 
         {errorMsg && (
           <div className="bg-red-50 border-l-4 border-red-500 p-4 text-xs text-red-700 rounded-r-lg">
@@ -372,21 +371,9 @@ export default function TransactionPage() {
           </div>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          <MeetupDetails
-            m={m}
-            locked={locked}
-            txId={txRecord?.id || store.txId || txId}
-            isSeller={isSeller}
-            status={status}
-            onChange={(next) => setM(next)}
-          />
-          <PaymentMethod pay={pay} setPay={setPay} locked={locked} status={status} total={total} />
-        </div>
-
         {/* Custom Product Summary Card with Multi-Image Viewer & Lightbox */}
-        <div className="grid gap-5 lg:grid-cols-3">
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4 lg:col-span-1">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4 ">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Product Details</h3>
 
             {/* Active Image Preview with Lightbox Trigger */}
@@ -443,6 +430,19 @@ export default function TransactionPage() {
           <PaymentSummary price={Number(item.price)} qty={qty} fee={0}>
             <TransactionActions status={status} on={on} isSeller={isSeller} meetupStatus={m.meetupStatus} />
           </PaymentSummary>
+        </div>
+        <TransactionStatus status={status} />
+
+                <div className="grid gap-5 lg:grid-cols-3">
+          <MeetupDetails
+            m={m}
+            locked={locked}
+            txId={txRecord?.id || store.txId || txId}
+            isSeller={isSeller}
+            status={status}
+            onChange={(next) => setM(next)}
+          />
+          <PaymentMethod pay={pay} setPay={setPay} locked={locked} status={status} total={total} />
         </div>
 
         {/* Buyer & Seller Information Cards using BuyerInfo and SellerInfo */}

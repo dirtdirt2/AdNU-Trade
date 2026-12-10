@@ -448,7 +448,7 @@ export function ProductGrid({ items, favs, onFav, onOpen, onDelete, onPayListing
               <div onClick={() => onOpen(item)} className="cursor-pointer">
                 <span className="text-xs font-medium text-slate-400">{item.category}</span>
                 <h3 className="mt-1 font-semibold text-slate-900 line-clamp-1">{item.name}</h3>
-                <p className="mt-1 text-lg font-bold text-blue-900">₱{item.price.toFixed(2)}</p>
+                <p className="mt-1 text-lg font-bold text-blue-900">{peso(item.price)}</p>
               </div>
 
               {item.mine && item.status === 'rejected' && (
