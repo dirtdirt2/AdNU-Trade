@@ -54,14 +54,14 @@ function useIsAuthenticated() {
 export function BrandMark() {
   return (
     <a href="#/home" className="flex items-center gap-2.5" aria-label="ADNU Trade">
-      <img src={logo} alt="ADNU Trade" className="h-12 w-auto select-none object-contain sm:h-16" draggable="false" />
+      <img src={logo} alt="ADNU Trade" className="h-10 w-auto select-none object-contain sm:h-16" draggable="false" />
     </a>
   );
 }
 
 export function SearchBar({ query, setQuery }) {
   return (
-    <div className="relative mx-auto min-w-0 max-w-xl flex-1">
+    <div className="relative order-last mx-0 min-w-0 max-w-none basis-full flex-1 sm:order-none sm:mx-auto sm:max-w-xl sm:basis-auto">
       <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
       <input
         type="search" aria-label="Search items" placeholder="Search items..." value={query}
@@ -153,7 +153,7 @@ export function Navbar({ query, setQuery, onNav, profileActive = false, msgActiv
       onClick={onClick}
       aria-label={count ? `${label}, ${count} unread` : label}
       aria-current={active ? "page" : undefined}
-      className={`relative hidden h-10 w-10 items-center justify-center rounded-xl transition sm:flex ${active ? "" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"} ${ring}`}
+      className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition sm:h-10 sm:w-10 ${active ? "" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"} ${ring}`}
       style={active ? soft : undefined}
     >
       <I size={20} />
@@ -169,14 +169,14 @@ export function Navbar({ query, setQuery, onNav, profileActive = false, msgActiv
 
   return (
     <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/70 bg-white">
-      <div className="mx-auto flex h-[68px] max-w-[1500px] items-center gap-3 px-4 sm:h-20 sm:px-6">
+      <div className="mx-auto flex min-h-[68px] max-w-[1500px] flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:h-20 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
         <div className="shrink-0 lg:w-52">
           <BrandMark />
         </div>
 
         <SearchBar query={query} setQuery={setQuery} />
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           {isAuthenticated ? (
             <>
               <Icon
@@ -323,7 +323,7 @@ export function BottomNav({ view, onNav }) {
             key={id}
             onClick={() => onNav(id)}
             aria-current={on ? "page" : undefined}
-            className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] ${
+            className={`flex min-w-0 flex-col items-center gap-0.5 px-0.5 py-2.5 text-center text-[10px] leading-tight min-[375px]:text-[11px] ${
               on ? "font-semibold" : "text-slate-500"
             }`}
             style={on ? { color: NAVY_LIGHT } : undefined}
