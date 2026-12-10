@@ -292,7 +292,7 @@ export default function HomePage() {
   const go = (v) => {
     if (!["home", "about"].includes(v) && !requireAuth("access your account")) return;
 
-    window.location.hash = `#/${v}`;
+    window.location.hash = `#/${v === "saved" ? "cart" : v}`;
     setShowFilter(false);
   };
 
@@ -570,7 +570,7 @@ export default function HomePage() {
           fav={favs.has(selected.id)}
           onFav={() => toggleFav(selected.id)}
           onMessage={(item, mode) => {
-            if (!requireAuth(mode === "offer" ? "make an offer" : "message the seller")) return;
+            if (!requireAuth("message the seller")) return;
             setSelected(null);
             setChat({ item, mode });
           }}
