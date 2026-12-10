@@ -157,7 +157,7 @@ export default function TransactionPage() {
           id: userIdFromToken || parsedUser?.id || parsedUser?.userId || parsedUser?.user?.id,
           fullName: resolvedFullName,
           ...parsedUser,
-          username: parsedUser?.username || parsedUser?.user?.username || decodedToken?.username || ""
+          username: decodedToken?.username || parsedUser?.username || parsedUser?.user?.username || ""
         };
 
         setCurrentUser(initialUser);
@@ -364,7 +364,6 @@ export default function TransactionPage() {
       <main className="mx-auto max-w-[1250px] space-y-5 px-4 pb-40 pt-8 sm:px-8 lg:pb-12">
 
         <TransactionHeader id={displayCode || txId} onRefresh={fetchTransactionDetails} />
-        <TransactionStatus status={status} />
 
         {errorMsg && (
           <div className="bg-red-50 border-l-4 border-red-500 p-4 text-xs text-red-700 rounded-r-lg">
@@ -432,6 +431,7 @@ export default function TransactionPage() {
             <TransactionActions status={status} on={on} isSeller={isSeller} meetupStatus={m.meetupStatus} />
           </PaymentSummary>
         </div>
+        <TransactionStatus status={status} />
 
                 <div className="grid gap-5 lg:grid-cols-3">
           <MeetupDetails
