@@ -372,21 +372,9 @@ export default function TransactionPage() {
           </div>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          <MeetupDetails
-            m={m}
-            locked={locked}
-            txId={txRecord?.id || store.txId || txId}
-            isSeller={isSeller}
-            status={status}
-            onChange={(next) => setM(next)}
-          />
-          <PaymentMethod pay={pay} setPay={setPay} locked={locked} status={status} total={total} />
-        </div>
-
         {/* Custom Product Summary Card with Multi-Image Viewer & Lightbox */}
-        <div className="grid gap-5 lg:grid-cols-3">
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4 lg:col-span-1">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4 ">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Product Details</h3>
 
             {/* Active Image Preview with Lightbox Trigger */}
@@ -443,6 +431,18 @@ export default function TransactionPage() {
           <PaymentSummary price={Number(item.price)} qty={qty} fee={0}>
             <TransactionActions status={status} on={on} isSeller={isSeller} meetupStatus={m.meetupStatus} />
           </PaymentSummary>
+        </div>
+
+                <div className="grid gap-5 lg:grid-cols-3">
+          <MeetupDetails
+            m={m}
+            locked={locked}
+            txId={txRecord?.id || store.txId || txId}
+            isSeller={isSeller}
+            status={status}
+            onChange={(next) => setM(next)}
+          />
+          <PaymentMethod pay={pay} setPay={setPay} locked={locked} status={status} total={total} />
         </div>
 
         {/* Buyer & Seller Information Cards using BuyerInfo and SellerInfo */}
